@@ -296,14 +296,6 @@ body.login .language-switcher {
 }
 
 /* Cloudflare Turnstile Widget Polish */
-body.login #loginform .cf-turnstile,
-body.login #lostpasswordform .cf-turnstile {
-	display: flex;
-	justify-content: center;
-	max-width: 100%;
-	margin: 4px 0 16px;
-}
-
 body.login #loginform .cf-turnstile-br,
 body.login #lostpasswordform .cf-turnstile-br {
 	display: none;
