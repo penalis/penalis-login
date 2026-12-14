@@ -16,6 +16,7 @@ Repository instructions for AI agents working in this repository.
 - `src/LoginAttemptLimiter.php`, `src/IpAccessControl.php`, `src/LoginNotifier.php` — Rate limiting, IP rules, and email alerts
 - `src/Api/LoginSlugEndpoint.php` — Nginx `auth_request` endpoint (`Cache-Control: no-store, private`)
 - `src/Admin/` & `src/Database/` — Settings tabs, WP Dashboard security widget, and DB repositories
+- `src/Helpers.php` — Environment/request guards, filterable dashboard redirect URL (`penalis_login_dashboard_url`), and filterable `wp-admin` role check (`penalis_login_wp_admin_roles`)
 - `tests/run-tests.php` — Standalone PHP CLI unit tests
 
 ## Verification Gates

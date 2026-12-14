@@ -122,6 +122,35 @@ if ( ! function_exists( 'add_filter' ) ) {
 	}
 }
 
+if ( ! function_exists( 'apply_filters' ) ) {
+	function apply_filters( string $hook, mixed $value, mixed ...$args ): mixed {
+		if ( empty( $GLOBALS['penalis_login_test_filters'][ $hook ] ) ) {
+			return $value;
+		}
+		ksort( $GLOBALS['penalis_login_test_filters'][ $hook ] );
+		foreach ( $GLOBALS['penalis_login_test_filters'][ $hook ] as $callbacks ) {
+			foreach ( $callbacks as $cb ) {
+				$value = $cb( $value, ...$args );
+			}
+		}
+		return $value;
+	}
+}
+
+if ( ! class_exists( 'WP_User' ) ) {
+	class WP_User {
+		/** @var string[] */
+		public array $roles;
+
+		/**
+		 * @param string[] $roles Assigned roles.
+		 */
+		public function __construct( array $roles = [] ) {
+			$this->roles = $roles;
+		}
+	}
+}
+
 if ( ! class_exists( 'WP_REST_Request' ) ) {
 	class WP_REST_Request {
 		/** @var array<string,string> */
@@ -328,6 +357,37 @@ assert_true( isset( $GLOBALS['penalis_login_test_filters']['xmlrpc_methods'][99]
 assert_true( isset( $GLOBALS['penalis_login_test_filters']['wp_is_application_passwords_available'][99] ), 'Registers wp_is_application_passwords_available filter' );
 $methods_cb = $GLOBALS['penalis_login_test_filters']['xmlrpc_methods'][99][0];
 assert_same( [], $methods_cb(), 'xmlrpc_methods filter returns empty array' );
+
+// 5. Helpers::getDashboardUrl() and Helpers::canAccessWpAdmin() honor cross-plugin contracts.
+$GLOBALS['penalis_login_test_filters'] = [];
+assert_same( 'https://penalis.test/dashboard/', Helpers::getDashboardUrl(), 'Default dashboard URL falls back to /dashboard/' );
+
+add_filter(
+	'penalis_login_dashboard_url',
+	static fn( string $url ): string => 'https://penalis.test/studio/'
+);
+assert_same( 'https://penalis.test/studio/', Helpers::getDashboardUrl(), 'penalis_login_dashboard_url filter overrides destination' );
+
+$GLOBALS['penalis_login_test_filters'] = [];
+add_filter(
+	'penalis_login_dashboard_url',
+	static fn( string $url ): string => '   '
+);
+assert_same( 'https://penalis.test/dashboard/', Helpers::getDashboardUrl(), 'Empty filtered dashboard URL falls back safely to default' );
+
+$GLOBALS['penalis_login_test_filters'] = [];
+assert_true( Helpers::canAccessWpAdmin( new \WP_User( [ 'administrator' ] ) ), 'Administrators can access wp-admin' );
+assert_true( Helpers::canAccessWpAdmin( new \WP_User( [ 'editor' ] ) ), 'Editors can access wp-admin' );
+assert_true( Helpers::canAccessWpAdmin( new \WP_User( [ 'author' ] ) ), 'Authors can access wp-admin' );
+assert_true( ! Helpers::canAccessWpAdmin( new \WP_User( [ 'penalis_writer' ] ) ), 'penalis_writer role cannot access wp-admin by default' );
+assert_true( ! Helpers::canAccessWpAdmin( new \WP_User( [ 'subscriber' ] ) ), 'Subscribers cannot access wp-admin by default' );
+
+add_filter(
+	'penalis_login_wp_admin_roles',
+	static fn( array $roles ): array => [ 'administrator', 'custom_moderator' ]
+);
+assert_true( Helpers::canAccessWpAdmin( new \WP_User( [ 'custom_moderator' ] ) ), 'penalis_login_wp_admin_roles filter extends allowed roles' );
+assert_true( ! Helpers::canAccessWpAdmin( new \WP_User( [ 'editor' ] ) ), 'penalis_login_wp_admin_roles filter restricts roles when replaced' );
 
 echo sprintf( "Penalis Login tests: %d passed, %d failed\n", $passed, $failed );
 exit( $failed > 0 ? 1 : 0 );

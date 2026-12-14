@@ -255,6 +255,15 @@ The plugin is designed for single-site installations. On multisite networks, eac
 
 WooCommerce has its own login form on the My Account page. The plugin does not interfere with this — WooCommerce uses its own endpoint, not `wp-login.php`.
 
+## Cross-Plugin Integration Contracts
+
+When installed alongside sibling Penalis ecosystem plugins (such as `penalis-platform`), the following explicit filters and error codes form the public integration boundary:
+
+- `penalis_dashboard_login_in_progress` *(filter, bool)* — Set to `true` during frontend dashboard login attempts so `ActivityLogger` tags those events under the `dashboard` surface.
+- `penalis_staff_only_login` *(`WP_Error` code)* — Returned by `SecurityHandler` when a non-staff account authenticates through `wp-login.php` or the custom login slug instead of the frontend dashboard.
+- `penalis_login_dashboard_url` *(filter, string)* — Filters the destination returned by `Helpers::getDashboardUrl()` for non-staff redirects. Defaults to `Penalis_Dashboard::dashboard_url()` when `penalis-platform` is active, falling back to `home_url( '/dashboard/' )`.
+- `penalis_login_wp_admin_roles` *(filter, string[])* — Filters the list of roles permitted by `Helpers::canAccessWpAdmin()` (defaults to `['administrator', 'editor', 'author']`).
+
 ## Uninstalling
 
 Deleting the plugin via **Plugins → Delete** will only remove plugin data from the database if the **Delete Plugin Data** setting was enabled before deletion. If the setting is disabled (the default), all plugin settings are preserved and will be restored if the plugin is reinstalled.

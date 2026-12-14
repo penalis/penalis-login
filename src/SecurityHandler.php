@@ -150,7 +150,7 @@ final class SecurityHandler {
 		// Redirect sessions without wp-admin access to the dashboard.
 		if ( is_user_logged_in() ) {
 			if ( ! Helpers::canAccessWpAdmin( wp_get_current_user() ) ) {
-				wp_safe_redirect( home_url( '/dashboard/' ) );
+				wp_safe_redirect( Helpers::getDashboardUrl() );
 				exit;
 			}
 
@@ -495,7 +495,7 @@ final class SecurityHandler {
 	 */
 	public function redirectUsersWithoutWpAdminAccess( string $redirect_to, string $requested_redirect_to, mixed $user ): string {
 		if ( $user instanceof \WP_User && ! Helpers::canAccessWpAdmin( $user ) ) {
-			return home_url( '/dashboard/' );
+			return Helpers::getDashboardUrl();
 		}
 
 		return $redirect_to;

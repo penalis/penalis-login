@@ -496,12 +496,39 @@ final class Helpers {
 	}
 
 	/**
+	 * Resolves the writer dashboard redirect URL via Penalis Platform when active,
+	 * falling back to `/dashboard/` and allowing overrides via `penalis_login_dashboard_url`.
+	 *
+	 * @return string
+	 */
+	public static function getDashboardUrl(): string {
+		$default = ( class_exists( '\\Penalis_Dashboard' ) && method_exists( '\\Penalis_Dashboard', 'dashboard_url' ) )
+			? (string) \Penalis_Dashboard::dashboard_url()
+			: home_url( '/dashboard/' );
+
+		if ( '' === $default ) {
+			$default = home_url( '/dashboard/' );
+		}
+
+		$filtered = apply_filters( 'penalis_login_dashboard_url', $default );
+
+		return is_string( $filtered ) && '' !== trim( $filtered ) ? $filtered : $default;
+	}
+
+	/**
 	 * Checks whether the user has a role permitted to access wp-admin.
 	 *
 	 * @param  \WP_User $user User to check.
 	 * @return bool
 	 */
 	public static function canAccessWpAdmin( \WP_User $user ): bool {
-		return [] !== array_intersect( [ 'administrator', 'editor', 'author' ], $user->roles );
+		$default_roles = [ 'administrator', 'editor', 'author' ];
+		$allowed_roles = apply_filters( 'penalis_login_wp_admin_roles', $default_roles, $user );
+
+		if ( ! is_array( $allowed_roles ) ) {
+			$allowed_roles = $default_roles;
+		}
+
+		return [] !== array_intersect( $allowed_roles, $user->roles );
 	}
 }
