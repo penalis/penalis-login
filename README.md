@@ -51,6 +51,7 @@ penalis-login/
 │   ├── Plugin.php                  # Service container / singleton orchestrator
 │   ├── Activator.php               # Activation / deactivation hooks
 │   ├── Helpers.php                 # Shared utilities, option reads, slug validation
+│   ├── LoginBranding.php           # Branded login screen styles, dark mode & SVG icon
 │   ├── RewriteHandler.php          # Rewrite rules & routing
 │   ├── UrlFilter.php               # login_url / logout_url / etc. filters
 │   ├── SecurityHandler.php         # Block wp-login.php, anti-lockout
@@ -74,8 +75,14 @@ penalis-login/
 │   │   └── IpRulesRepository.php   # CRUD for IP blocklist / allowlist
 │   └── Api/
 │       └── LoginSlugEndpoint.php   # REST endpoint for Nginx auth_request
+├── scripts/
+│   └── deploy-release.sh           # Atomic VPS release deployment script
+├── tests/
+│   └── run-tests.php               # Standalone PHP CLI unit tests
 └── assets/
-    └── admin.css                   # Admin page styles
+    ├── admin.css                   # Admin page styles
+    ├── login.css                   # Branded login screen styles
+    └── penalis-icon.svg            # Branded login screen logo
 ```
 
 ## Settings

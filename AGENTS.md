@@ -1,0 +1,26 @@
+# AGENTS.md — Penalis Login
+
+Repository instructions for AI agents working in this repository.
+
+## Overview
+- **Role:** Internal/public WordPress plugin that replaces `/wp-login.php` with a configurable login slug, enforces brute-force / IP / proxy-aware protections, logs login activity, brands the login screen, and hardens legacy auth surfaces (XML-RPC & Application Passwords disabled by default).
+- **Language convention:** Use **English** across all UI copy, code, comments, tests, and documentation.
+- **PHP standard:** `declare(strict_types=1);` with PSR-4-style `PenalisLogin\` namespace under `src/`.
+
+## Architecture
+- `penalis-login.php` — Plugin bootstrap, constants (`PENALIS_LOGIN_VERSION`, `PENALIS_LOGIN_BASENAME`), and `PenalisLogin\` autoloader
+- `src/Plugin.php` — Service wiring & hook registration
+- `src/ClientIpResolver.php` — Trusted-proxy-aware client IP resolution (walks `X-Forwarded-For` right-to-left)
+- `src/SecurityHandler.php` — `wp-login.php` / `/wp-admin/` gating, XML-RPC & Application Passwords disablement
+- `src/RewriteHandler.php` & `src/UrlFilter.php` — Custom login slug routing (`DONOTCACHEPAGE` + `nocache_headers()`) and URL filtering
+- `src/LoginAttemptLimiter.php`, `src/IpAccessControl.php`, `src/LoginNotifier.php` — Rate limiting, IP rules, and email alerts
+- `src/Api/LoginSlugEndpoint.php` — Nginx `auth_request` endpoint (`Cache-Control: no-store, private`)
+- `src/Admin/` & `src/Database/` — Settings tabs, WP Dashboard security widget, and DB repositories
+- `tests/run-tests.php` — Standalone PHP CLI unit tests
+
+## Verification Gates
+```bash
+find . -name '*.php' -exec php -l {} +
+php tests/run-tests.php
+bash -n scripts/deploy-release.sh
+```

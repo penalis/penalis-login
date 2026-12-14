@@ -1,6 +1,6 @@
 name: Build & Release
 
-# Triggered when a version tag is pushed (e.g. v2.4.2, v2.5.0)
+# Triggered when a version tag is pushed (e.g. v2.4.2, v2.8.0)
 on:
   push:
     tags:
@@ -12,6 +12,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # ---------------------------------------------------------------------------
+  # Verify metadata/tests, package clean plugin ZIP, and publish GitHub Release.
+  # ---------------------------------------------------------------------------
   release:
     name: Verify, build plugin ZIP, and create GitHub Release
     runs-on: ubuntu-latest
@@ -28,24 +31,27 @@ jobs:
       # 1. Checkout the tagged commit
       # -----------------------------------------------------------------------
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # -----------------------------------------------------------------------
-      # 2. Set up PHP matching the plugin's minimum requirement (8.1+)
+      # 2. Set up PHP 8.2 toolchain
       # -----------------------------------------------------------------------
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.1'
+          php-version: '8.2'
           coverage: none
 
       # -----------------------------------------------------------------------
-      # 3. Extract version number from the tag (strips the leading "v")
-      #    e.g. tag "v2.4.2" → VERSION="2.4.2"
+      # 3. Extract and validate semantic version from the tag
       # -----------------------------------------------------------------------
       - name: Extract version from tag
         id: version
-        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "VERSION=$VERSION" >> "$GITHUB_OUTPUT"
 
       # -----------------------------------------------------------------------
       # 4. Fail fast when tag and plugin metadata disagree
@@ -69,11 +75,11 @@ jobs:
           fi
 
       # -----------------------------------------------------------------------
-      # 5. Validate required files and PHP syntax before packaging
+      # 5. Validate required files, PHP syntax, unit tests, and deploy script
       # -----------------------------------------------------------------------
-      - name: Validate required files and PHP syntax
+      - name: Validate required files, PHP syntax, and unit tests
         run: |
-          for f in penalis-login.php uninstall.php readme.txt LICENSE.txt; do
+          for f in penalis-login.php uninstall.php readme.txt LICENSE.txt scripts/deploy-release.sh; do
             [ -f "$f" ] || { echo "::error::Missing required file: $f"; exit 1; }
           done
           [ -d "src" ]    || { echo "::error::Missing required directory: src"; exit 1; }
@@ -83,11 +89,12 @@ jobs:
           for file in "${php_files[@]}"; do
             php -l "$file" > /dev/null || exit 1
           done
-          echo "All required files present and ${#php_files[@]} PHP files parse under PHP 8.1."
+          php tests/run-tests.php
+          bash -n scripts/deploy-release.sh
+          echo "All required files present and ${#php_files[@]} PHP files verified under PHP 8.2."
 
       # -----------------------------------------------------------------------
-      # 6. Build the distributable ZIP
-      #    Only production files are included — development/repo files excluded.
+      # 6. Build the distributable ZIP and verify no dev files leaked
       # -----------------------------------------------------------------------
       - name: Build ZIP
         id: zip
@@ -97,7 +104,6 @@ jobs:
           PLUGIN_SLUG="penalis-login"
           ZIP_NAME="${PLUGIN_SLUG}-${VERSION}.zip"
 
-          # WordPress requires a single top-level folder matching the plugin slug.
           mkdir -p "/tmp/${PLUGIN_SLUG}"
 
           cp penalis-login.php  "/tmp/${PLUGIN_SLUG}/"
@@ -109,15 +115,19 @@ jobs:
 
           cd /tmp
           zip -rq "$ZIP_NAME" "${PLUGIN_SLUG}/"
+          if unzip -Z1 "$ZIP_NAME" | grep -qE '^penalis-login/(tests|scripts|docs|\.github|\.git|\.editorconfig|\.gitignore|AGENTS\.md|CLAUDE\.md|README\.md)'; then
+            echo "::error::Development files leaked into the ZIP."
+            exit 1
+          fi
           mv "$ZIP_NAME" "$GITHUB_WORKSPACE/"
 
           echo "ZIP_NAME=$ZIP_NAME" >> "$GITHUB_OUTPUT"
 
       # -----------------------------------------------------------------------
-      # 7. Create a GitHub Release and attach the ZIP as a release asset
+      # 7. Create a GitHub Release and attach the ZIP asset
       # -----------------------------------------------------------------------
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
           name: "v${{ steps.version.outputs.VERSION }}"
@@ -139,18 +149,15 @@ jobs:
       # 8. Hand the exact validated ZIP off to the production deploy job
       # -----------------------------------------------------------------------
       - name: Upload release ZIP artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: penalis-login-release-zip
           path: ${{ steps.zip.outputs.ZIP_NAME }}
+          if-no-files-found: error
           retention-days: 1
 
   # ---------------------------------------------------------------------------
-  # Production deployment to VPS via atomic symlink swap.
-  #
-  # Runs only after the release job passes every check and publishes the ZIP.
-  # Uses the isolated SSH account and server paths configured in the
-  # `production` GitHub Environment secrets.
+  # Production deployment to VPS via locked atomic symlink swap.
   # ---------------------------------------------------------------------------
   deploy:
     name: Deploy to production VPS
@@ -159,36 +166,38 @@ jobs:
     environment:
       name: production
       url: https://penalis.com
-
+    concurrency:
+      group: penalis-login-production
+      cancel-in-progress: false
     permissions:
       contents: read
-
     steps:
+      # -----------------------------------------------------------------------
+      # 1. Checkout deployment script from the tagged commit
+      # -----------------------------------------------------------------------
+      - name: Checkout deployment script
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # -----------------------------------------------------------------------
+      # 2. Download the verified release ZIP artifact
+      # -----------------------------------------------------------------------
       - name: Download release ZIP artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: penalis-login-release-zip
           path: .
 
-      - name: Configure SSH client
-        env:
-          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
-        run: |
-          set -euo pipefail
-          mkdir -p "$HOME/.ssh"
-          chmod 700 "$HOME/.ssh"
-
-          printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/id_ed25519"
-          chmod 600 "$HOME/.ssh/id_ed25519"
-
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
-          chmod 644 "$HOME/.ssh/known_hosts"
-
+      # -----------------------------------------------------------------------
+      # 3. Upload ZIP via SCP and execute atomic deploy + health check on VPS
+      # -----------------------------------------------------------------------
       - name: Upload and atomically deploy release on VPS
         env:
           VERSION: ${{ needs.release.outputs.version }}
           ZIP_NAME: ${{ needs.release.outputs.zip_name }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_PORT: ${{ secrets.SSH_PORT }}
           SSH_USER: ${{ secrets.SSH_USER }}
@@ -196,121 +205,23 @@ jobs:
           POST_DEPLOY_CMD: ${{ secrets.POST_DEPLOY_CMD }}
         run: |
           set -euo pipefail
-
-          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::Invalid release version format: $VERSION"
-            exit 1
-          fi
-
           REMOTE_BASE="${REMOTE_BASE%/}"
-          if ! [[ "$REMOTE_BASE" =~ ^/[A-Za-z0-9._/-]+$ ]] || [[ "$REMOTE_BASE" == *".."* ]]; then
-            echo "::error::REMOTE_BASE secret must be a valid non-root absolute path."
+          if [[ ! "$REMOTE_BASE" =~ ^/[A-Za-z0-9._/-]+$ || "$REMOTE_BASE" == *..* || ! "$POST_DEPLOY_CMD" =~ ^/[A-Za-z0-9._/-]+$ || "$POST_DEPLOY_CMD" == *..* ]]; then
+            echo '::error::Configure valid absolute REMOTE_BASE and POST_DEPLOY_CMD paths in the production environment.'
             exit 1
           fi
-
-          if ! [[ "$POST_DEPLOY_CMD" =~ ^/[A-Za-z0-9._/-]+$ ]] || [[ "$POST_DEPLOY_CMD" == *".."* ]]; then
-            echo "::error::POST_DEPLOY_CMD secret must be a valid absolute executable path."
+          if [[ -z "$SSH_PRIVATE_KEY" || -z "$SSH_KNOWN_HOSTS" || ! "$SSH_HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ || ! "$SSH_USER" =~ ^[a-z_][a-z0-9_-]*$ || ! "$SSH_PORT" =~ ^[0-9]+$ ]]; then
+            echo '::error::Configure the SSH credentials, pinned host key, host, port, and user in the production environment.'
             exit 1
           fi
-
-          [ -f "$ZIP_NAME" ] || { echo "::error::Missing artifact ZIP: $ZIP_NAME"; exit 1; }
-
-          REL_BASE="${REMOTE_BASE}/releases/penalis-login"
-          REMOTE_ZIP="${REL_BASE}/.incoming-${VERSION}.zip"
-
-          scp -o BatchMode=yes -o StrictHostKeyChecking=yes -P "$SSH_PORT" \
-            "$ZIP_NAME" "${SSH_USER}@${SSH_HOST}:${REMOTE_ZIP}"
-
-          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -p "$SSH_PORT" \
-            "${SSH_USER}@${SSH_HOST}" \
-            "VERSION=$(printf '%q' "$VERSION") REL_BASE=$(printf '%q' "$REL_BASE") POST_DEPLOY_CMD=$(printf '%q' "$POST_DEPLOY_CMD") bash -s" <<'REMOTE'
-          set -euo pipefail
-
-          INCOMING_ZIP="${REL_BASE}/.incoming-${VERSION}.zip"
-          STAGING_DIR="${REL_BASE}/.staging-${VERSION}"
-          RELEASE_DIR="${REL_BASE}/${VERSION}"
-          CURRENT_LINK="${REL_BASE}/current"
-          KEEP_RELEASES=5
-
-          cleanup_temp() {
-            rm -rf "$STAGING_DIR" "$INCOMING_ZIP" "${REL_BASE}/.current.next"
-          }
-          trap cleanup_temp EXIT
-
-          # 1. Extract and validate archive structure
-          rm -rf "$STAGING_DIR"
-          mkdir -p "$STAGING_DIR"
-          unzip -q "$INCOMING_ZIP" -d "$STAGING_DIR"
-
-          [ -f "${STAGING_DIR}/penalis-login/penalis-login.php" ] || {
-            echo "ERROR: penalis-login.php missing in extracted archive." >&2
-            exit 1
-          }
-          [ -f "${STAGING_DIR}/penalis-login/src/Plugin.php" ] || {
-            echo "ERROR: src/Plugin.php missing in extracted archive." >&2
-            exit 1
-          }
-
-          # 2. Place release with clean read permissions for the web server
-          rm -rf "$RELEASE_DIR"
-          mv "${STAGING_DIR}/penalis-login" "$RELEASE_DIR"
-          find "$RELEASE_DIR" -type d -exec chmod 755 {} +
-          find "$RELEASE_DIR" -type f -exec chmod 644 {} +
-
-          # 3. Record previous target for automatic rollback on failure
-          PREV_TARGET=""
-          if [ -L "$CURRENT_LINK" ]; then
-            PREV_TARGET="$(readlink "$CURRENT_LINK")"
-          fi
-
-          rollback() {
-            echo "Deploy verification failed; attempting rollback..." >&2
-            if [ -n "$PREV_TARGET" ] && [ "$PREV_TARGET" != "$RELEASE_DIR" ] && [ -d "$PREV_TARGET" ]; then
-              ln -s "$PREV_TARGET" "${REL_BASE}/.current.next"
-              mv -Tf "${REL_BASE}/.current.next" "$CURRENT_LINK"
-              sudo "$POST_DEPLOY_CMD" || true
-              echo "Rolled back current symlink to previous release." >&2
-            fi
-          }
-
-          # 4. Atomic symlink swap (plugins/penalis-login -> releases/.../current -> releases/.../<ver>)
-          ln -s "$RELEASE_DIR" "${REL_BASE}/.current.next"
-          mv -Tf "${REL_BASE}/.current.next" "$CURRENT_LINK"
-
-          # 5. Reload PHP-FPM (OPcache/realpath_cache) and flush WordPress caches
-          if ! sudo "$POST_DEPLOY_CMD"; then
-            rollback
-            exit 1
-          fi
-
-          # 6. Live HTTP smoke check (auto-rollback if site or guest wp-admin fails with 5xx/network error)
-          HOME_CODE="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 https://penalis.com/ || echo '000')"
-          ADMIN_CODE="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 https://penalis.com/wp-admin/ || echo '000')"
-          echo "Health check: / => ${HOME_CODE}, /wp-admin/ (guest) => ${ADMIN_CODE}"
-
-          if [ "$HOME_CODE" != "200" ] || ! [[ "$ADMIN_CODE" =~ ^(404|403|302|301|200)$ ]]; then
-            rollback
-            exit 1
-          fi
-
-          # 7. Retain the newest releases and prune older directories safely
-          ACTIVE_NAME="$(basename "$(readlink "$CURRENT_LINK")")"
-          mapfile -t OLD_RELEASES < <(
-            find "$REL_BASE" -mindepth 1 -maxdepth 1 -type d ! -name '.*' -printf '%T@ %f\n' \
-              | sort -rn \
-              | awk '{print $2}' \
-              | tail -n +"$((KEEP_RELEASES + 1))"
-          )
-          for dir in "${OLD_RELEASES[@]}"; do
-            if [ "$dir" != "$ACTIVE_NAME" ]; then
-              rm -rf "${REL_BASE:?}/${dir}"
-              echo "Pruned old release: ${dir}"
-            fi
-          done
-
-          echo "Deployed penalis-login v${VERSION} successfully."
-          REMOTE
-
-      - name: Clean up SSH key
-        if: always()
-        run: rm -rf "$HOME/.ssh/id_ed25519" "$HOME/.ssh/known_hosts"
+          [[ -f "$ZIP_NAME" ]]
+          ssh_dir="$(mktemp -d "$RUNNER_TEMP/penalis-login-ssh.XXXXXX")"
+          trap 'rm -f "$ssh_dir/key" "$ssh_dir/known_hosts"; rmdir "$ssh_dir"' EXIT
+          umask 077
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          options=(-i "$ssh_dir/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$ssh_dir/known_hosts" -o ConnectTimeout=10)
+          archive=".incoming-${VERSION}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.zip"
+          scp "${options[@]}" -P "$SSH_PORT" "$ZIP_NAME" "${SSH_USER}@${SSH_HOST}:${REMOTE_BASE}/releases/penalis-login/${archive}"
+          remote_command="$(printf 'bash -s -- %q %q %q %q' "$VERSION" "$REMOTE_BASE" "$POST_DEPLOY_CMD" "$archive")"
+          ssh "${options[@]}" -p "$SSH_PORT" "${SSH_USER}@${SSH_HOST}" "$remote_command" < scripts/deploy-release.sh
