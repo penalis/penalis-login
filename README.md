@@ -276,6 +276,28 @@ When data deletion is enabled, the following are removed:
 - Custom database tables (`penalis_login_activity`, `penalis_login_ip_rules`)
 - Rewrite rules are flushed to restore default WordPress routing
 
+## Development & Quality Checks
+
+```bash
+# Install WPCS dev tooling (PHPCS)
+composer install
+
+# Run Profile B WPCS checks + unit tests
+composer check
+
+# PHP syntax lint across shipped & test PHP files
+find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
+
+# Validate VPS deploy script syntax
+bash -n scripts/deploy-release.sh
+```
+
+## Documentation
+
+- [**Agent & Developer Orientation**](AGENTS.md) — PSR-4 architecture, cross-plugin filter contracts, security invariants, and verification gates.
+- [**Nginx Integration Example**](nginx-auth-request.conf.example) — Optional `auth_request` configuration for slug-aware Nginx rate limiting.
+- [**Changelog**](readme.txt) — release history in WordPress `readme.txt` format.
+
 ## License
 
 GPL v2 or later. See [LICENSE.txt](./LICENSE.txt) for details.
