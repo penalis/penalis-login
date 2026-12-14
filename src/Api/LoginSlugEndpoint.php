@@ -55,6 +55,8 @@ final class LoginSlugEndpoint {
 	private const ROUTE = '/is-login-slug';
 
 	/**
+	 * Constructor.
+	 *
 	 * @param Helpers $helpers Shared helper utilities.
 	 */
 	public function __construct( private readonly Helpers $helpers ) {}
@@ -128,8 +130,7 @@ final class LoginSlugEndpoint {
 
 		$path = $this->helpers->getPathRelativeToHome( (string) $original_uri );
 
-		// Extract the first path segment.
-		// e.g. "/my-login/foo" → "my-login"
+		// Extract the first path segment (e.g. "/my-login/foo" -> "my-login").
 		$segments  = explode( '/', ltrim( $path, '/' ) );
 		$first_seg = $segments[0] ?? '';
 
@@ -156,6 +157,7 @@ final class LoginSlugEndpoint {
 	 */
 	private function noStoreResponse( int $status ): WP_REST_Response {
 		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Standard page-cache bypass constant.
 			define( 'DONOTCACHEPAGE', true );
 		}
 

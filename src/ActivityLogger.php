@@ -22,6 +22,13 @@ use PenalisLogin\Database\ActivityRepository;
  */
 final class ActivityLogger {
 
+	/**
+	 * Constructor.
+	 *
+	 * @param ActivityRepository $repository Activity log repository.
+	 * @param ClientIpResolver   $ipResolver Client IP resolver.
+	 * @param Helpers            $helpers    Shared helper utilities.
+	 */
 	public function __construct(
 		private readonly ActivityRepository $repository,
 		private readonly ClientIpResolver $ipResolver,
@@ -49,6 +56,7 @@ final class ActivityLogger {
 	// Hook callbacks
 	// -------------------------------------------------------------------------
 
+	// phpcs:disable Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- WordPress wp_login action signature.
 	/**
 	 * Records a successful login.
 	 *
@@ -57,6 +65,7 @@ final class ActivityLogger {
 	 * @return void
 	 */
 	public function onLoginSuccess( string $user_login, \WP_User $user ): void {
+		// phpcs:enable Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed
 		$this->repository->insert(
 			ActivityRepository::EVENT_LOGIN_SUCCESS,
 			$user_login,
@@ -68,6 +77,13 @@ final class ActivityLogger {
 		);
 	}
 
+	/**
+	 * Records a failed login attempt.
+	 *
+	 * @param string    $username Submitted username.
+	 * @param \WP_Error $error    Authentication error object.
+	 * @return void
+	 */
 	public function onLoginFailed( string $username, \WP_Error $error ): void {
 		$reason = match ( $error->get_error_code() ) {
 			'penalis_staff_only_login' => 'staff_access_required',
@@ -110,6 +126,12 @@ final class ActivityLogger {
 		);
 	}
 
+	/**
+	 * Records an IP-blocked login access attempt.
+	 *
+	 * @param string $ip_address Blocked client IP address.
+	 * @return void
+	 */
 	public function logIpBlocked( string $ip_address ): void {
 		$this->repository->insert(
 			ActivityRepository::EVENT_IP_BLOCKED,
@@ -126,7 +148,13 @@ final class ActivityLogger {
 	// Private helpers
 	// -------------------------------------------------------------------------
 
+	/**
+	 * Detects the source of the current login attempt.
+	 *
+	 * @return string
+	 */
 	private function getLoginSource(): string {
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Shared cross-plugin filter defined by penalis-platform.
 		if ( apply_filters( 'penalis_dashboard_login_in_progress', false ) ) {
 			return 'dashboard';
 		}
@@ -134,21 +162,32 @@ final class ActivityLogger {
 		// IP and rate-limit rules can run before WordPress fires login_init.
 		if ( did_action( 'login_init' ) || $this->helpers->isWpLoginRequest()
 			|| ( $this->helpers->isPluginEnabled() && $this->helpers->isCustomLoginSlugRequest() ) ) {
-			return 'wordpress';
+			return 'WordPress';
 		}
 
 		return 'unknown';
 	}
 
+	/**
+	 * Returns the sanitized User-Agent header.
+	 *
+	 * @return string
+	 */
 	private function getUserAgent(): string {
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		// phpcs:disable WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized via sanitize_text_field() immediately after unslashing.
 		$ua = isset( $_SERVER['HTTP_USER_AGENT'] )
-			? wp_unslash( $_SERVER['HTTP_USER_AGENT'] )
+			? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) )
 			: '';
+		// phpcs:enable WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 
-		return sanitize_text_field( (string) $ua );
+		return $ua;
 	}
 
+	/**
+	 * Returns the sanitized uppercase HTTP request method.
+	 *
+	 * @return string
+	 */
 	private function getHttpMethod(): string {
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput
 		return isset( $_SERVER['REQUEST_METHOD'] )
@@ -156,6 +195,11 @@ final class ActivityLogger {
 			: '';
 	}
 
+	/**
+	 * Returns the sanitized HTTP referrer header.
+	 *
+	 * @return string
+	 */
 	private function getReferrer(): string {
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput
 		$referrer = isset( $_SERVER['HTTP_REFERER'] )

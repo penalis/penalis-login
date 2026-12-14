@@ -42,6 +42,8 @@ namespace PenalisLogin;
 final class SecurityHandler {
 
 	/**
+	 * Constructor.
+	 *
 	 * @param Helpers $helpers Shared helper utilities.
 	 */
 	public function __construct( private readonly Helpers $helpers ) {}
@@ -158,8 +160,8 @@ final class SecurityHandler {
 		}
 
 		// Anti-lockout: administrators can always get through even if their
-		// session just expired and they need to re-authenticate.
-		// (is_user_logged_in() already covers this, but kept explicit for clarity.)
+		// session just expired and they need to re-authenticate
+		// (is_user_logged_in() already covers this, kept explicit for clarity).
 
 		$this->enforceWpAdminGuestBehavior();
 	}
@@ -292,8 +294,8 @@ final class SecurityHandler {
 	 */
 	private function isValidPasswordResetKey(): bool {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended
-		$key   = isset( $_GET['key'] )   ? sanitize_text_field( wp_unslash( $_GET['key'] ) )   : '';
-		$login = isset( $_GET['login'] ) ? sanitize_user( wp_unslash( $_GET['login'] ) )        : '';
+		$key   = isset( $_GET['key'] ) ? sanitize_text_field( wp_unslash( $_GET['key'] ) ) : '';
+		$login = isset( $_GET['login'] ) ? sanitize_user( wp_unslash( $_GET['login'] ) ) : '';
 		// phpcs:enable
 
 		if ( '' === $key || '' === $login ) {
@@ -453,6 +455,7 @@ final class SecurityHandler {
 		exit;
 	}
 
+	// phpcs:disable Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- WordPress authenticate filter signature.
 	/**
 	 * Restricts native WordPress authentication to roles with wp-admin access.
 	 *
@@ -466,6 +469,7 @@ final class SecurityHandler {
 		string $username,
 		string $password
 	): \WP_User|\WP_Error|null {
+		// phpcs:enable Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed
 		if ( ! $user instanceof \WP_User ) {
 			return $user;
 		}

@@ -40,7 +40,11 @@ final class Helpers {
 	// In-memory cache
 	// -------------------------------------------------------------------------
 
-	/** @var array<string,mixed>|null Cached settings array. */
+	/**
+	 * Cached settings array.
+	 *
+	 * @var array<string,mixed>|null
+	 */
 	private ?array $settings = null;
 
 	// -------------------------------------------------------------------------
@@ -77,22 +81,22 @@ final class Helpers {
 	 */
 	public static function getDefaultProtectionSettings(): array {
 		return [
-			// Login Attempt Limiter
+			// Login Attempt Limiter.
 			'attempt_limiter_enabled' => false,
 			'max_attempts'            => 5,
 			'window_minutes'          => 10,
 			'lockout_minutes'         => 15,
 
-			// Login Notification
+			// Login Notification.
 			'notify_enabled'          => false,
 			'notify_email'            => '',
 			'notify_threshold'        => 5,
 
-			// IP Access Control
+			// IP Access Control.
 			'ip_access_enabled'       => false,
 			'ip_mode'                 => 'blocklist',
 
-			// Trusted Proxies
+			// Trusted Proxies.
 			'trusted_proxies_enabled' => false,
 			'trusted_proxies'         => '',
 		];
@@ -105,7 +109,7 @@ final class Helpers {
 	 */
 	public function getSettings(): array {
 		if ( null === $this->settings ) {
-			$raw = get_option( self::OPTION_KEY, [] );
+			$raw            = get_option( self::OPTION_KEY, [] );
 			$this->settings = is_array( $raw ) ? $raw : [];
 		}
 
@@ -143,7 +147,8 @@ final class Helpers {
 	 *
 	 * @return array<string,mixed>
 	 */
-	public function getProtectionSettings(): array {		$settings = $this->getSettings();
+	public function getProtectionSettings(): array {
+		$settings = $this->getSettings();
 
 		return array_merge(
 			self::getDefaultProtectionSettings(),
@@ -203,7 +208,7 @@ final class Helpers {
 			return $token;
 		}
 
-		$token                         = self::generateNginxAuthToken();
+		$token                        = self::generateNginxAuthToken();
 		$settings['nginx_auth_token'] = $token;
 
 		update_option( self::OPTION_KEY, $settings, false );
@@ -277,14 +282,14 @@ final class Helpers {
 	 * @return string      Normalized path beginning with /, without a trailing slash.
 	 */
 	public function getPathRelativeToHome( string $uri ): string {
-		$path = parse_url( $uri, PHP_URL_PATH );
+		$path = wp_parse_url( $uri, PHP_URL_PATH );
 
 		if ( ! is_string( $path ) || '' === $path ) {
 			$path = '/';
 		}
 
 		$path      = $this->normalizePath( $path );
-		$home_path = $this->normalizePath( (string) parse_url( home_url( '/' ), PHP_URL_PATH ) );
+		$home_path = $this->normalizePath( (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH ) );
 
 		if ( '/' !== $home_path && ( $path === $home_path || str_starts_with( $path, $home_path . '/' ) ) ) {
 			$path = substr( $path, strlen( $home_path ) );
@@ -300,12 +305,11 @@ final class Helpers {
 	 * @return string
 	 */
 	public function getCurrentPathRelativeToHome(): string {
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput
-		$uri = isset( $_SERVER['REQUEST_URI'] )
-			? wp_unslash( $_SERVER['REQUEST_URI'] )
-			: '';
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Path is normalized and parsed via wp_parse_url() in getPathRelativeToHome().
+		$raw_uri = isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
+		$uri     = is_string( $raw_uri ) ? $raw_uri : '';
 
-		return $this->getPathRelativeToHome( (string) $uri );
+		return $this->getPathRelativeToHome( $uri );
 	}
 
 	/**

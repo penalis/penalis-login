@@ -51,15 +51,15 @@ define( 'PENALIS_LOGIN_BASENAME', plugin_basename( __FILE__ ) );
 // -------------------------------------------------------------------------
 
 spl_autoload_register(
-	static function ( string $class ): void {
+	static function ( string $class_name ): void {
 		$prefix = 'PenalisLogin\\';
 		$len    = strlen( $prefix );
 
-		if ( strncmp( $prefix, $class, $len ) !== 0 ) {
+		if ( strncmp( $prefix, $class_name, $len ) !== 0 ) {
 			return;
 		}
 
-		$relative = substr( $class, $len );
+		$relative = substr( $class_name, $len );
 		$file     = PENALIS_LOGIN_DIR . 'src/' . str_replace( '\\', '/', $relative ) . '.php';
 
 		if ( file_exists( $file ) ) {

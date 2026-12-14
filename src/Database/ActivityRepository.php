@@ -68,15 +68,15 @@ final class ActivityRepository {
 		$wpdb->insert(
 			Schema::activityTable(),
 			[
-				'login_source' => $login_source,
+				'login_source'   => $login_source,
 				'failure_reason' => $failure_reason,
-				'event_type'  => substr( $event_type, 0, 20 ),
-				'username'    => substr( $username, 0, 60 ),
-				'ip_address'  => substr( $ip_address, 0, 45 ),
-				'http_method' => substr( strtoupper( $http_method ), 0, 10 ),
-				'referrer'    => substr( $referrer, 0, 255 ),
-				'user_agent'  => substr( $user_agent, 0, 255 ),
-				'occurred_at' => current_time( 'mysql', true ),
+				'event_type'     => substr( $event_type, 0, 20 ),
+				'username'       => substr( $username, 0, 60 ),
+				'ip_address'     => substr( $ip_address, 0, 45 ),
+				'http_method'    => substr( strtoupper( $http_method ), 0, 10 ),
+				'referrer'       => substr( $referrer, 0, 255 ),
+				'user_agent'     => substr( $user_agent, 0, 255 ),
+				'occurred_at'    => current_time( 'mysql', true ),
 			],
 			[ '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s' ]
 		);
@@ -89,8 +89,10 @@ final class ActivityRepository {
 	/**
 	 * Returns a paginated list of activity records, newest first.
 	 *
-	 * @param  int $per_page Number of records per page.
-	 * @param  int $page     1-based page number.
+	 * @param  int      $per_page Number of records per page.
+	 * @param  int      $page     1-based page number.
+	 * @param  string[] $events   Optional event_type values to filter by.
+	 * @param  string   $source   Optional login_source value to filter by.
 	 * @return array<int, object> Array of row objects.
 	 */
 	public function getPaginated( int $per_page = 50, int $page = 1, array $events = [], string $source = '' ): array {
@@ -100,36 +102,43 @@ final class ActivityRepository {
 		$table  = Schema::activityTable();
 
 		$conditions = [];
-		$params = [];
+		$params     = [];
 		if ( '' !== $source ) {
 			$conditions[] = 'login_source = %s';
-			$params[] = $source;
+			$params[]     = $source;
 		}
 		if ( $events ) {
 			$conditions[] = 'event_type IN (' . implode( ', ', array_fill( 0, count( $events ), '%s' ) ) . ')';
-			$params = array_merge( $params, $events );
+			$params       = array_merge( $params, $events );
 		}
 		$where = $conditions ? ' WHERE ' . implode( ' AND ', $conditions ) : '';
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Custom activity table paginated query; $where uses placeholders from $params.
 		$results = $wpdb->get_results(
 			$wpdb->prepare(
-				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				"SELECT occurred_at, username, event_type, failure_reason, login_source, ip_address FROM {$table}{$where} ORDER BY occurred_at DESC, id DESC LIMIT %d OFFSET %d",
 				array_merge( $params, [ $per_page, $offset ] )
 			)
 		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 
 		return is_array( $results ) ? $results : [];
 	}
 
-	/** Return event totals for the selected source, including every page. */
+	/**
+	 * Returns event totals for the selected source, including every page.
+	 *
+	 * @param  string $source Optional login_source filter.
+	 * @return array<string, int>
+	 */
 	public function getEventCounts( string $source ): array {
 		global $wpdb;
 
 		$table = Schema::activityTable();
 		$where = '' === $source ? '' : $wpdb->prepare( ' WHERE login_source = %s', $source );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom activity table aggregate query; $where is empty or prepared above.
 		$rows = $wpdb->get_results( "SELECT event_type, COUNT(*) AS total FROM {$table}{$where} GROUP BY event_type" );
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		return array_map( 'intval', wp_list_pluck( $rows, 'total', 'event_type' ) );
 	}
 

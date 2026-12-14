@@ -22,18 +22,18 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 }
 
 // Only delete data if the user explicitly opted in.
-$delete_on_uninstall = (bool) get_option( 'penalis_login_delete_on_uninstall', false );
+$penalis_login_delete_on_uninstall = (bool) get_option( 'penalis_login_delete_on_uninstall', false );
 
-if ( ! $delete_on_uninstall ) {
+if ( ! $penalis_login_delete_on_uninstall ) {
 	return;
 }
 
 global $wpdb;
 
 // Unschedule the activity log pruning cron job.
-$timestamp = wp_next_scheduled( 'penalis_login_prune_activity_log' );
-if ( false !== $timestamp ) {
-	wp_unschedule_event( $timestamp, 'penalis_login_prune_activity_log' );
+$penalis_login_timestamp = wp_next_scheduled( 'penalis_login_prune_activity_log' );
+if ( false !== $penalis_login_timestamp ) {
+	wp_unschedule_event( $penalis_login_timestamp, 'penalis_login_prune_activity_log' );
 }
 
 // Remove the plugin settings option.
@@ -61,10 +61,10 @@ $wpdb->query(
 // phpcs:enable
 
 // Drop custom database tables.
-// phpcs:disable WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.DirectDatabaseQuery.NoCaching
+// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.DirectDatabaseQuery.NoCaching -- Plugin uninstall drops custom tables only when opted in.
 $wpdb->query( 'DROP TABLE IF EXISTS ' . esc_sql( $wpdb->prefix . 'penalis_login_activity' ) );
 $wpdb->query( 'DROP TABLE IF EXISTS ' . esc_sql( $wpdb->prefix . 'penalis_login_ip_rules' ) );
-// phpcs:enable
+// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.DirectDatabaseQuery.NoCaching
 
 // Flush rewrite rules to remove the custom login rule from the database.
 flush_rewrite_rules( true );

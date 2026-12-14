@@ -40,6 +40,8 @@ namespace PenalisLogin;
 final class ClientIpResolver {
 
 	/**
+	 * Constructor.
+	 *
 	 * @param Helpers $helpers Shared helper utilities.
 	 */
 	public function __construct( private readonly Helpers $helpers ) {}
@@ -75,7 +77,8 @@ final class ClientIpResolver {
 		}
 
 		// REMOTE_ADDR is a trusted proxy — read the forwarded IP from headers.
-		return $this->readForwardedIp( $trusted_proxies ) ?: $remote_addr;
+		$forwarded = $this->readForwardedIp( $trusted_proxies );
+		return '' !== $forwarded ? $forwarded : $remote_addr;
 	}
 
 	/**
@@ -122,9 +125,9 @@ final class ClientIpResolver {
 		// phpcs:disable WordPress.Security.ValidatedSanitizedInput
 		$single_headers = [
 			$_SERVER['HTTP_CF_CONNECTING_IP'] ?? '',
-			$_SERVER['HTTP_X_REAL_IP']        ?? '',
+			$_SERVER['HTTP_X_REAL_IP'] ?? '',
 		];
-		$xff = (string) ( $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '' );
+		$xff            = (string) ( $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '' );
 		// phpcs:enable
 
 		foreach ( $single_headers as $candidate ) {
@@ -182,8 +185,9 @@ final class ClientIpResolver {
 	 * @return string[]
 	 */
 	private function parseProxyList( string $raw ): array {
-		$lines  = preg_split( '/\r\n|\r|\n/', $raw ) ?: [];
-		$result = [];
+		$raw_lines = preg_split( '/\r\n|\r|\n/', $raw );
+		$lines     = is_array( $raw_lines ) ? $raw_lines : [];
+		$result    = [];
 
 		foreach ( $lines as $line ) {
 			$line = trim( $line );
@@ -297,8 +301,8 @@ final class ClientIpResolver {
 			return false;
 		}
 
-		$full_bytes    = intdiv( $prefix_length, 8 );
-		$remaining     = $prefix_length % 8;
+		$full_bytes = intdiv( $prefix_length, 8 );
+		$remaining  = $prefix_length % 8;
 
 		if ( $full_bytes > 0 && substr( $ip_bin, 0, $full_bytes ) !== substr( $network_bin, 0, $full_bytes ) ) {
 			return false;

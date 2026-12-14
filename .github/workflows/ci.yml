@@ -38,10 +38,17 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
+          tools: composer:v2
           coverage: none
 
       # -----------------------------------------------------------------------
-      # 3. Lint all tracked PHP files under PHP 8.2
+      # 3. Install Composer dev tooling (PHPCS / WPCS)
+      # -----------------------------------------------------------------------
+      - name: Install PHP tooling
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      # -----------------------------------------------------------------------
+      # 4. Lint all tracked PHP files under PHP 8.2
       # -----------------------------------------------------------------------
       - name: Lint shipped PHP files
         run: |
@@ -52,19 +59,25 @@ jobs:
           echo "All ${#files[@]} PHP files parse under PHP 8.2."
 
       # -----------------------------------------------------------------------
-      # 4. Run standalone security unit tests
+      # 5. Run WordPress security & style checks (Profile B: PSR-4 + WPCS)
+      # -----------------------------------------------------------------------
+      - name: Coding standards
+        run: composer lint
+
+      # -----------------------------------------------------------------------
+      # 6. Run standalone security unit tests
       # -----------------------------------------------------------------------
       - name: Run unit tests
         run: php tests/run-tests.php
 
       # -----------------------------------------------------------------------
-      # 5. Validate atomic deploy script syntax
+      # 7. Validate atomic deploy script syntax
       # -----------------------------------------------------------------------
       - name: Check deploy script syntax
         run: bash -n scripts/deploy-release.sh
 
       # -----------------------------------------------------------------------
-      # 6. Verify required files and version alignment across plugin metadata
+      # 8. Verify required files and version alignment across plugin metadata
       # -----------------------------------------------------------------------
       - name: Validate required files and version alignment
         run: |

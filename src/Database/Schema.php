@@ -130,10 +130,9 @@ CREATE TABLE {$ip_rules} (
 	public static function dropTables(): void {
 		global $wpdb;
 
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.SchemaChange
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.NoCaching
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.DirectDatabaseQuery.NoCaching -- Called only on opt-in uninstall to drop custom plugin tables.
 		$wpdb->query( 'DROP TABLE IF EXISTS ' . esc_sql( self::activityTable() ) );
 		$wpdb->query( 'DROP TABLE IF EXISTS ' . esc_sql( self::ipRulesTable() ) );
-		// phpcs:enable
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.DirectDatabaseQuery.NoCaching
 	}
 }

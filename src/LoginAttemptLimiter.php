@@ -36,9 +36,12 @@ final class LoginAttemptLimiter {
 	private const LOCKOUT_USER_PREFIX = 'penalis_lockout_user_';
 
 	/**
+	 * Constructor.
+	 *
 	 * @param Helpers            $helpers    Shared helper utilities.
 	 * @param ActivityRepository $repository Activity log repository.
 	 * @param ActivityLogger     $logger     Activity logger (for blocked events).
+	 * @param ClientIpResolver   $ipResolver Client IP resolver.
 	 */
 	public function __construct(
 		private readonly Helpers $helpers,
@@ -136,6 +139,7 @@ final class LoginAttemptLimiter {
 		return $this->helpers->isCustomLoginSlugRequest();
 	}
 
+	// phpcs:disable Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- WordPress authenticate filter signature.
 	/**
 	 * Checks whether the current IP or username is locked out.
 	 *
@@ -152,6 +156,7 @@ final class LoginAttemptLimiter {
 		string $username,
 		string $password
 	): \WP_User|\WP_Error|null {
+		// phpcs:enable Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed
 		$ip = $this->ipResolver->resolveForSecurity();
 
 		// Fast path: check transient lockout only.
@@ -190,8 +195,8 @@ final class LoginAttemptLimiter {
 	 * @return void
 	 */
 	public function onLoginFailed( string $username ): void {
-		$ip       = $this->ipResolver->resolveForSecurity();
-		$settings = $this->helpers->getProtectionSettings();
+		$ip          = $this->ipResolver->resolveForSecurity();
+		$settings    = $this->helpers->getProtectionSettings();
 		$max         = (int) $settings['max_attempts'];
 		$window      = max( 1, (int) $settings['window_minutes'] * 60 );
 		$lockout_dur = (int) $settings['lockout_minutes'] * 60;
@@ -323,6 +328,11 @@ final class LoginAttemptLimiter {
 	// Private helpers
 	// -------------------------------------------------------------------------
 
+	/**
+	 * Returns the localized lockout error message.
+	 *
+	 * @return string
+	 */
 	private function getLockoutMessage(): string {
 		$minutes = (int) $this->helpers->getProtectionSettings()['lockout_minutes'];
 

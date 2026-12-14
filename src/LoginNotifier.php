@@ -29,8 +29,11 @@ final class LoginNotifier {
 	private const NOTIFIED_PREFIX = 'penalis_notified_ip_';
 
 	/**
+	 * Constructor.
+	 *
 	 * @param Helpers            $helpers    Shared helper utilities.
 	 * @param ActivityRepository $repository Activity log repository.
+	 * @param ClientIpResolver   $ipResolver Client IP resolver.
 	 */
 	public function __construct(
 		private readonly Helpers $helpers,
@@ -99,6 +102,15 @@ final class LoginNotifier {
 	// Email
 	// -------------------------------------------------------------------------
 
+	/**
+	 * Sends the suspicious login activity alert email.
+	 *
+	 * @param string              $ip       Client IP address.
+	 * @param string              $username Last attempted username.
+	 * @param int                 $count    Failed attempt count in window.
+	 * @param array<string,mixed> $settings Protection settings array.
+	 * @return void
+	 */
 	private function sendAlert(
 		string $ip,
 		string $username,
@@ -122,15 +134,7 @@ final class LoginNotifier {
 		$body = sprintf(
 			/* translators: 1: site name, 2: count, 3: window minutes, 4: IP, 5: username, 6: site URL, 7: activity log URL */
 			__(
-				"Hello,\n\n" .
-				"%2\$d failed login attempts have been detected on %1\$s within the last %3\$d minute(s).\n\n" .
-				"IP Address : %4\$s\n" .
-				"Last username tried : %5\$s\n" .
-				"Site : %6\$s\n\n" .
-				"You can review the full activity log here:\n%7\$s\n\n" .
-				"If this was you, no action is needed.\n" .
-				"If this looks suspicious, consider adding this IP to your blocklist.\n\n" .
-				"— Penalis Login",
+				"Hello,\n\n%2\$d failed login attempts have been detected on %1\$s within the last %3\$d minute(s).\n\nIP Address : %4\$s\nLast username tried : %5\$s\nSite : %6\$s\n\nYou can review the full activity log here:\n%7\$s\n\nIf this was you, no action is needed.\nIf this looks suspicious, consider adding this IP to your blocklist.\n\n— Penalis Login",
 				'penalis-login'
 			),
 			$site_name,
@@ -148,5 +152,4 @@ final class LoginNotifier {
 			$body
 		);
 	}
-
 }

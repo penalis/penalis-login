@@ -74,12 +74,14 @@ final class LoginBranding {
 	 * @return void
 	 */
 	public function enqueueLoginAssets(): void {
+		// phpcs:disable WordPress.WP.EnqueuedResourceParameters.MissingVersion -- Google Fonts URL manages its own font family query string.
 		wp_enqueue_style(
 			'penalis-login-fonts',
 			'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap',
 			[],
 			null
 		);
+		// phpcs:enable WordPress.WP.EnqueuedResourceParameters.MissingVersion
 
 		$css_path = PENALIS_LOGIN_DIR . 'assets/login.css';
 		$css_ver  = is_readable( $css_path ) ? (string) filemtime( $css_path ) : PENALIS_LOGIN_VERSION;

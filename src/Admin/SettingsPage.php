@@ -30,10 +30,34 @@ final class SettingsPage {
 	private const NONCE_FIELD  = 'penalis_login_nonce';
 	private const TABS         = [ 'general', 'protection', 'activity' ];
 
+	/**
+	 * General tab renderer.
+	 *
+	 * @var GeneralTab
+	 */
 	private GeneralTab $generalTab;
+
+	/**
+	 * Protection tab renderer.
+	 *
+	 * @var ProtectionTab
+	 */
 	private ProtectionTab $protectionTab;
+
+	/**
+	 * Activity log tab renderer.
+	 *
+	 * @var ActivityTab
+	 */
 	private ActivityTab $activityTab;
 
+	/**
+	 * Constructor.
+	 *
+	 * @param Helpers            $helpers      Plugin settings helper.
+	 * @param IpRulesRepository  $ipRepo       IP rules repository.
+	 * @param ActivityRepository $activityRepo Activity repository.
+	 */
 	public function __construct(
 		private readonly Helpers $helpers,
 		private readonly IpRulesRepository $ipRepo,
@@ -44,13 +68,23 @@ final class SettingsPage {
 		$this->activityTab   = new ActivityTab( $this->activityRepo, $this->helpers );
 	}
 
+	/**
+	 * Registers admin hooks for settings page and form handling.
+	 *
+	 * @return void
+	 */
 	public function register(): void {
-		add_action( 'admin_menu',            [ $this, 'addMenuPage' ] );
+		add_action( 'admin_menu', [ $this, 'addMenuPage' ] );
 		add_action( 'admin_enqueue_scripts', [ $this, 'enqueueAssets' ] );
 		add_action( 'admin_post_penalis_login_save', [ $this, 'handleSave' ] );
 		add_filter( 'plugin_action_links_' . PENALIS_LOGIN_BASENAME, [ $this, 'addPluginActionLinks' ] );
 	}
 
+	/**
+	 * Adds the Penalis Login settings page under Options.
+	 *
+	 * @return void
+	 */
 	public function addMenuPage(): void {
 		add_options_page(
 			__( 'Penalis Login Settings', 'penalis-login' ),
@@ -77,10 +111,11 @@ final class SettingsPage {
 
 		check_admin_referer( self::NONCE_ACTION, self::NONCE_FIELD );
 
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		// phpcs:disable WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Nonce checked via check_admin_referer() above; array keys are sanitized individually in sanitizeSettings().
 		$input = isset( $_POST[ Helpers::OPTION_KEY ] ) && is_array( $_POST[ Helpers::OPTION_KEY ] )
 			? wp_unslash( $_POST[ Helpers::OPTION_KEY ] )
 			: [];
+		// phpcs:enable WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$tab = isset( $_POST['_tab'] ) ? sanitize_key( $_POST['_tab'] ) : 'general';
@@ -95,7 +130,7 @@ final class SettingsPage {
 		}
 
 		if ( 'general' === $tab ) {
-			$merged = array_merge( $existing, $sanitized );
+			$merged                       = array_merge( $existing, $sanitized );
 			$merged['protection']         = $existing['protection'] ?? Helpers::getDefaultProtectionSettings();
 			$merged['log_retention_days'] = $existing['log_retention_days'] ?? 30;
 		} elseif ( 'activity' === $tab ) {
@@ -154,7 +189,7 @@ final class SettingsPage {
 		$this->ipRepo->sync(
 			\PenalisLogin\Database\IpRulesRepository::TYPE_ALLOW,
 			$this->parseIpTextarea( $raw_allowlist )
-		);	}
+		);  }
 
 	/**
 	 * Parses a textarea value into an array of [ip => comment] pairs.
@@ -171,8 +206,9 @@ final class SettingsPage {
 	 * @return array<string, string>
 	 */
 	private function parseIpTextarea( string $raw ): array {
-		$lines  = preg_split( '/\r\n|\r|\n/', $raw ) ?: [];
-		$result = [];
+		$raw_lines = preg_split( '/\r\n|\r|\n/', $raw );
+		$lines     = is_array( $raw_lines ) ? $raw_lines : [];
+		$result    = [];
 
 		foreach ( $lines as $line ) {
 			$line = trim( $line );
@@ -187,8 +223,8 @@ final class SettingsPage {
 			// Split on '#' to separate IP from inline comment.
 			if ( str_contains( $line, '#' ) ) {
 				[ $ip_part, $comment_part ] = explode( '#', $line, 2 );
-				$line    = trim( $ip_part );
-				$comment = trim( $comment_part );
+				$line                       = trim( $ip_part );
+				$comment                    = trim( $comment_part );
 			}
 
 			if ( '' !== $line && filter_var( $line, FILTER_VALIDATE_IP ) ) {
@@ -236,7 +272,9 @@ final class SettingsPage {
 	}
 
 	/**
-	 * @param  array<string,mixed> $input
+	 * Sanitizes fields from the General tab.
+	 *
+	 * @param  array<string,mixed> $input Raw General tab settings input.
 	 * @return array{0: array<string,mixed>, 1: string[]}
 	 */
 	private function sanitizeGeneralTab( array $input ): array {
@@ -261,8 +299,8 @@ final class SettingsPage {
 		$output['block_behavior'] = in_array( $raw, $allowed, true ) ? $raw : '404';
 
 		// wp-admin guest behavior.
-		$allowed_wp               = [ 'redirect_login', 'redirect_home', '404', '403' ];
-		$raw_wp                   = isset( $input['wp_admin_guest_behavior'] ) ? (string) $input['wp_admin_guest_behavior'] : 'redirect_login';
+		$allowed_wp                        = [ 'redirect_login', 'redirect_home', '404', '403' ];
+		$raw_wp                            = isset( $input['wp_admin_guest_behavior'] ) ? (string) $input['wp_admin_guest_behavior'] : 'redirect_login';
 		$output['wp_admin_guest_behavior'] = in_array( $raw_wp, $allowed_wp, true ) ? $raw_wp : 'redirect_login';
 
 		// Delete on uninstall.
@@ -273,7 +311,9 @@ final class SettingsPage {
 	}
 
 	/**
-	 * @param  array<string,mixed> $input
+	 * Sanitizes fields from the Protection tab.
+	 *
+	 * @param  array<string,mixed> $input Raw Protection tab settings input.
 	 * @return array{0: array<string,mixed>, 1: string[]}
 	 */
 	private function sanitizeProtectionTab( array $input ): array {
@@ -282,7 +322,7 @@ final class SettingsPage {
 
 		$protection = [
 			'attempt_limiter_enabled' => $this->checkboxValue( $raw, 'attempt_limiter_enabled' ),
-			'max_attempts'            => min( 100, max( 1, (int) ( $raw['max_attempts']    ?? $defaults['max_attempts'] ) ) ),
+			'max_attempts'            => min( 100, max( 1, (int) ( $raw['max_attempts'] ?? $defaults['max_attempts'] ) ) ),
 			'window_minutes'          => min( 1440, max( 1, (int) ( $raw['window_minutes'] ?? $defaults['window_minutes'] ) ) ),
 			'lockout_minutes'         => min( 10080, max( 1, (int) ( $raw['lockout_minutes'] ?? $defaults['lockout_minutes'] ) ) ),
 			'notify_enabled'          => $this->checkboxValue( $raw, 'notify_enabled' ),
@@ -305,7 +345,9 @@ final class SettingsPage {
 	// -------------------------------------------------------------------------
 
 	/**
-	 * @param  array<string,mixed> $input
+	 * Sanitizes fields from the Activity Log tab.
+	 *
+	 * @param  array<string,mixed> $input Raw Activity Log tab settings input.
 	 * @return array{0: array<string,mixed>, 1: string[]}
 	 */
 	private function sanitizeActivityTab( array $input ): array {
@@ -315,6 +357,13 @@ final class SettingsPage {
 
 		return [ [ 'log_retention_days' => $days ], [] ];
 	}
+
+	/**
+	 * Validates the requested login slug against reserved and existing content slugs.
+	 *
+	 * @param  string $raw_slug Raw login slug input.
+	 * @return string|null Error message when invalid, or null if valid.
+	 */
 	private function validateSlug( string $raw_slug ): ?string {
 		$slug = $this->helpers->normalizeSlug( $raw_slug );
 
@@ -326,6 +375,7 @@ final class SettingsPage {
 
 		if ( $this->helpers->isReservedSlug( $slug ) ) {
 			return sprintf(
+				/* translators: %s: reserved login slug. */
 				esc_html__( '"%s" is a reserved WordPress slug and cannot be used. The previous slug has been kept.', 'penalis-login' ),
 				esc_html( $slug )
 			);
@@ -334,6 +384,7 @@ final class SettingsPage {
 		$conflict = $this->findSlugConflict( $slug );
 		if ( null !== $conflict ) {
 			return sprintf(
+				/* translators: 1: login slug, 2: post type label, 3: existing post title. */
 				esc_html__( '"%1$s" is already used by the %2$s "%3$s". The previous slug has been kept.', 'penalis-login' ),
 				esc_html( $slug ),
 				esc_html( $conflict['type_label'] ),
@@ -344,7 +395,12 @@ final class SettingsPage {
 		return null;
 	}
 
-	/** @return array{post_title: string, type_label: string}|null */
+	/**
+	 * Checks whether a published post or page already uses the given slug.
+	 *
+	 * @param  string $slug Normalized login slug.
+	 * @return array{post_title: string, type_label: string}|null
+	 */
 	private function findSlugConflict( string $slug ): ?array {
 		foreach ( get_post_types( [ 'public' => true ], 'objects' ) as $post_type_obj ) {
 			$post = get_page_by_path( $slug, OBJECT, $post_type_obj->name );
@@ -363,6 +419,11 @@ final class SettingsPage {
 	// Page renderer
 	// -------------------------------------------------------------------------
 
+	/**
+	 * Renders the settings page wrapper.
+	 *
+	 * @return void
+	 */
 	public function renderPage(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'You do not have sufficient permissions to access this page.', 'penalis-login' ) );
@@ -398,6 +459,9 @@ final class SettingsPage {
 
 	/**
 	 * Renders the tab navigation bar.
+	 *
+	 * @param string $active_tab Active tab slug.
+	 * @return void
 	 */
 	private function renderTabNav( string $active_tab ): void {
 		$tabs = [
@@ -418,6 +482,9 @@ final class SettingsPage {
 
 	/**
 	 * Renders the content area for the active tab.
+	 *
+	 * @param string $active_tab Active tab slug.
+	 * @return void
 	 */
 	private function renderTabContent( string $active_tab ): void {
 		if ( 'activity' === $active_tab ) {
@@ -486,11 +553,18 @@ final class SettingsPage {
 			</div>
 		</div>
 		<?php
-	}	// -------------------------------------------------------------------------
-	// Notices
+	}
+
+	// -------------------------------------------------------------------------
+	// Notices.
 	// -------------------------------------------------------------------------
 
-	/** @param array<string,mixed>|false $save_result */
+	/**
+	 * Renders settings save errors or success notice.
+	 *
+	 * @param array<string,mixed>|false $save_result Saved transient payload or false.
+	 * @return void
+	 */
 	private function renderSaveNotices( $save_result ): void {
 		if ( false === $save_result ) {
 			return;
@@ -514,16 +588,21 @@ final class SettingsPage {
 		);
 	}
 
+	/**
+	 * Renders the admin notice after an IP rule or log clear action.
+	 *
+	 * @return void
+	 */
 	public function renderIpActionNotice(): void {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		if ( ! isset( $_GET['page'] ) || self::PAGE_SLUG !== $_GET['page'] ) {
 			return;
 		}
 
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended
-		$status  = isset( $_GET['penalis_status'] )  ? sanitize_key( $_GET['penalis_status'] ) : '';
-		$message = isset( $_GET['penalis_message'] ) ? sanitize_text_field( wp_unslash( rawurldecode( $_GET['penalis_message'] ) ) ) : '';
-		// phpcs:enable
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Notice query args; message is unslashed, URL-decoded, and passed to sanitize_text_field().
+		$status  = isset( $_GET['penalis_status'] ) ? sanitize_key( $_GET['penalis_status'] ) : '';
+		$message = isset( $_GET['penalis_message'] ) ? sanitize_text_field( rawurldecode( wp_unslash( $_GET['penalis_message'] ) ) ) : '';
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 
 		if ( '' === $status || '' === $message ) {
 			return;
@@ -542,6 +621,12 @@ final class SettingsPage {
 	// Sidebar
 	// -------------------------------------------------------------------------
 
+	/**
+	 * Renders the right-hand status sidebar.
+	 *
+	 * @param string $tab Active tab slug.
+	 * @return void
+	 */
 	private function renderSidebar( string $tab ): void {
 		$prot = $this->helpers->getProtectionSettings();
 		?>
@@ -605,6 +690,12 @@ final class SettingsPage {
 	// Assets & links
 	// -------------------------------------------------------------------------
 
+	/**
+	 * Enqueues admin settings stylesheet on the plugin options screen.
+	 *
+	 * @param string $hook_suffix Current admin page hook suffix.
+	 * @return void
+	 */
 	public function enqueueAssets( string $hook_suffix ): void {
 		if ( 'settings_page_' . self::PAGE_SLUG !== $hook_suffix ) {
 			return;
@@ -618,13 +709,21 @@ final class SettingsPage {
 		);
 	}
 
-	/** @param string[] $links */
+	/**
+	 * Prepends a Settings link on the Plugins list table.
+	 *
+	 * @param  string[] $links Existing plugin action links.
+	 * @return string[]
+	 */
 	public function addPluginActionLinks( array $links ): array {
-		array_unshift( $links, sprintf(
-			'<a href="%s">%s</a>',
-			esc_url( admin_url( 'options-general.php?page=' . self::PAGE_SLUG ) ),
-			esc_html__( 'Settings', 'penalis-login' )
-		) );
+		array_unshift(
+			$links,
+			sprintf(
+				'<a href="%s">%s</a>',
+				esc_url( admin_url( 'options-general.php?page=' . self::PAGE_SLUG ) ),
+				esc_html__( 'Settings', 'penalis-login' )
+			)
+		);
 
 		return $links;
 	}
@@ -655,6 +754,11 @@ final class SettingsPage {
 		return isset( $input[ $key ] ) && '1' === (string) $input[ $key ];
 	}
 
+	/**
+	 * Returns the human-readable label for the login block behavior setting.
+	 *
+	 * @return string
+	 */
 	private function getBlockBehaviorLabel(): string {
 		return match ( $this->helpers->getBlockBehavior() ) {
 			'403'           => __( '403 Forbidden', 'penalis-login' ),
@@ -663,6 +767,11 @@ final class SettingsPage {
 		};
 	}
 
+	/**
+	 * Returns the human-readable label for the wp-admin guest behavior setting.
+	 *
+	 * @return string
+	 */
 	private function getWpAdminGuestBehaviorLabel(): string {
 		return match ( $this->helpers->getWpAdminGuestBehavior() ) {
 			'redirect_home' => __( 'Redirect to homepage', 'penalis-login' ),
@@ -672,15 +781,29 @@ final class SettingsPage {
 		};
 	}
 
+	/**
+	 * Returns the active settings tab slug from query params.
+	 *
+	 * @return string
+	 */
 	private function getActiveTab(): string {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$tab = isset( $_GET['tab'] ) ? sanitize_key( $_GET['tab'] ) : 'general';
 		return in_array( $tab, self::TABS, true ) ? $tab : 'general';
 	}
 
+	/**
+	 * Builds the settings URL for a specific tab.
+	 *
+	 * @param  string $tab Target tab slug.
+	 * @return string
+	 */
 	private function tabUrl( string $tab ): string {
 		return add_query_arg(
-			[ 'page' => self::PAGE_SLUG, 'tab' => $tab ],
+			[
+				'page' => self::PAGE_SLUG,
+				'tab'  => $tab,
+			],
 			admin_url( 'options-general.php' )
 		);
 	}

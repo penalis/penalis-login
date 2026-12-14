@@ -5,7 +5,7 @@ Repository instructions for AI agents working in this repository.
 ## Overview
 - **Role:** Internal/public WordPress plugin that replaces `/wp-login.php` with a configurable login slug, enforces brute-force / IP / proxy-aware protections, logs login activity, brands the login screen, and hardens legacy auth surfaces (XML-RPC & Application Passwords disabled by default).
 - **Language convention:** Use **English** across all UI copy, code, comments, tests, and documentation.
-- **PHP standard:** `declare(strict_types=1);` with PSR-4-style `PenalisLogin\` namespace under `src/`.
+- **PHP standard:** `declare(strict_types=1);` with PSR-4-style `PenalisLogin\` namespace under `src/`, enforced by `phpcs.xml.dist` (Profile B: PSR-4 + WordPress security/escaping/DB checks).
 
 ## Architecture
 - `penalis-login.php` — Plugin bootstrap, constants (`PENALIS_LOGIN_VERSION`, `PENALIS_LOGIN_BASENAME`), and `PenalisLogin\` autoloader
@@ -21,7 +21,7 @@ Repository instructions for AI agents working in this repository.
 
 ## Verification Gates
 ```bash
-find . -name '*.php' -exec php -l {} +
-php tests/run-tests.php
+composer check
+find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
 bash -n scripts/deploy-release.sh
 ```

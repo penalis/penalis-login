@@ -26,6 +26,8 @@ final class ActivityTab {
 	private const PER_PAGE = 50;
 
 	/**
+	 * Constructor.
+	 *
 	 * @param ActivityRepository $repository Activity log repository.
 	 * @param Helpers            $helpers    Shared helper utilities (for retention setting).
 	 */
@@ -61,7 +63,7 @@ final class ActivityTab {
 				printf(
 					/* translators: %d: total number of records */
 					esc_html__( 'Showing login activity. %d total records.', 'penalis-login' ),
-					$total
+					(int) $total
 				);
 				?>
 			</p>
@@ -78,28 +80,33 @@ final class ActivityTab {
 	 * @return void
 	 */
 	public function render(): void {
-		$groups = [
+		$groups          = [
 			'all'     => [],
 			'failed'  => [ ActivityRepository::EVENT_LOGIN_FAILED ],
 			'success' => [ ActivityRepository::EVENT_LOGIN_SUCCESS ],
 			'blocked' => [ ActivityRepository::EVENT_LOGIN_BLOCKED, ActivityRepository::EVENT_IP_BLOCKED ],
 		];
-		$labels = [
-			'all' => __( 'All', 'penalis-login' ), 'failed' => __( 'Failed', 'penalis-login' ),
-			'success' => __( 'Successful', 'penalis-login' ), 'blocked' => __( 'Blocked', 'penalis-login' ),
+		$labels          = [
+			'all'     => __( 'All', 'penalis-login' ),
+			'failed'  => __( 'Failed', 'penalis-login' ),
+			'success' => __( 'Successful', 'penalis-login' ),
+			'blocked' => __( 'Blocked', 'penalis-login' ),
 		];
 		$failure_reasons = [
 			'staff_access_required' => __( 'WordPress admin access required', 'penalis-login' ),
 			'invalid_credentials'   => __( 'Invalid credentials', 'penalis-login' ),
 		];
-		$sources = [
-			'' => __( 'All sources', 'penalis-login' ),
+		$sources         = [
+			''          => __( 'All sources', 'penalis-login' ),
 			'dashboard' => __( 'Penalis Dashboard', 'penalis-login' ),
 			'wordpress' => __( 'WordPress Login', 'penalis-login' ),
-			'unknown' => __( 'Unknown', 'penalis-login' ),
+			'unknown'   => __( 'Unknown', 'penalis-login' ),
 		];
-		$result = sanitize_key( wp_unslash( $_GET['result'] ?? '' ) );
-		$source = sanitize_key( wp_unslash( $_GET['source'] ?? '' ) );
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only GET filter and pagination params for activity log table.
+		$result         = isset( $_GET['result'] ) ? sanitize_key( wp_unslash( $_GET['result'] ) ) : '';
+		$source         = isset( $_GET['source'] ) ? sanitize_key( wp_unslash( $_GET['source'] ) ) : '';
+		$requested_page = isset( $_GET['paged'] ) ? absint( wp_unslash( $_GET['paged'] ) ) : 1;
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 		$result = isset( $groups[ $result ] ) ? $result : 'all';
 		$source = isset( $sources[ $source ] ) ? $source : '';
 		$counts = $this->repository->getEventCounts( $source );
@@ -108,12 +115,16 @@ final class ActivityTab {
 			$totals[ $key ] = $events ? array_sum( array_intersect_key( $counts, array_flip( $events ) ) ) : array_sum( $counts );
 		}
 
-		$total = $totals[ $result ];
-		$total_pages = (int) ceil( $total / self::PER_PAGE );
-		$current_page = max( 1, min( (int) ( $_GET['paged'] ?? 1 ), $total_pages ) );
-		$records = $this->repository->getPaginated( self::PER_PAGE, $current_page, $groups[ $result ], $source );
-		$base_url = add_query_arg(
-			[ 'page' => 'penalis-login-settings', 'tab' => 'activity', 'source' => $source ],
+		$total        = $totals[ $result ];
+		$total_pages  = (int) ceil( $total / self::PER_PAGE );
+		$current_page = max( 1, min( $requested_page, $total_pages ) );
+		$records      = $this->repository->getPaginated( self::PER_PAGE, $current_page, $groups[ $result ], $source );
+		$base_url     = add_query_arg(
+			[
+				'page'   => 'penalis-login-settings',
+				'tab'    => 'activity',
+				'source' => $source,
+			],
 			admin_url( 'options-general.php' )
 		);
 		?>
@@ -122,7 +133,10 @@ final class ActivityTab {
 				<ul class="subsubsub">
 					<?php foreach ( $labels as $key => $label ) : ?>
 						<li><a href="<?php echo esc_url( add_query_arg( 'result', $key, $base_url ) ); ?>"
-							<?php if ( $result === $key ) : ?>class="current" aria-current="page"<?php endif; ?>>
+							<?php
+							if ( $result === $key ) :
+								?>
+								class="current" aria-current="page"<?php endif; ?>>
 							<?php echo esc_html( $label ); ?> <span class="count">(<?php echo esc_html( number_format_i18n( $totals[ $key ] ) ); ?>)</span></a></li>
 					<?php endforeach; ?>
 				</ul>
@@ -288,7 +302,7 @@ final class ActivityTab {
 							printf(
 								/* translators: %d: number of days */
 								esc_html__( 'Records older than %d day(s) will be deleted automatically once per day.', 'penalis-login' ),
-								$retention_days
+								(int) $retention_days
 							);
 						}
 						?>
@@ -333,5 +347,4 @@ final class ActivityTab {
 			default                                 => ucwords( str_replace( '_', ' ', $event_type ) ),
 		};
 	}
-
 }

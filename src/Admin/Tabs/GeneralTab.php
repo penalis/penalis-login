@@ -23,6 +23,8 @@ use PenalisLogin\Helpers;
 final class GeneralTab {
 
 	/**
+	 * Constructor.
+	 *
 	 * @param Helpers $helpers Shared helper utilities.
 	 */
 	public function __construct( private readonly Helpers $helpers ) {}
@@ -85,7 +87,11 @@ final class GeneralTab {
 	// Field renderers
 	// -------------------------------------------------------------------------
 
-	/** @return void */
+	/**
+	 * Renders the enable custom login URL checkbox.
+	 *
+	 * @return void
+	 */
 	public function renderEnabledField(): void {
 		$enabled = $this->helpers->isPluginEnabled();
 		?>
@@ -105,7 +111,11 @@ final class GeneralTab {
 		<?php
 	}
 
-	/** @return void */
+	/**
+	 * Renders the custom login slug input field.
+	 *
+	 * @return void
+	 */
 	public function renderSlugField(): void {
 		$slug        = $this->helpers->getLoginSlug();
 		$preview_url = home_url( '/' . $slug . '/' );
@@ -140,16 +150,20 @@ final class GeneralTab {
 		<?php
 	}
 
-	/** @return void */
+	/**
+	 * Renders the wp-login.php block behavior selector cards.
+	 *
+	 * @return void
+	 */
 	public function renderBlockBehaviorField(): void {
 		$current = $this->helpers->getBlockBehavior();
 
 		$options = [
-			'404' => [
+			'404'           => [
 				'label' => __( 'Return 404 Not Found', 'penalis-login' ),
 				'desc'  => __( 'Recommended. Does not reveal that a login page exists. Best for security and preventing bots from discovering your site.', 'penalis-login' ),
 			],
-			'403' => [
+			'403'           => [
 				'label' => __( 'Return 403 Forbidden', 'penalis-login' ),
 				'desc'  => __( 'Explicitly denies access. Signals that a protected area exists, but does not reveal the login URL.', 'penalis-login' ),
 			],
@@ -184,7 +198,11 @@ final class GeneralTab {
 		<?php
 	}
 
-	/** @return void */
+	/**
+	 * Renders the wp-admin guest behavior selector cards.
+	 *
+	 * @return void
+	 */
 	public function renderWpAdminGuestBehaviorField(): void {
 		$current = $this->helpers->getWpAdminGuestBehavior();
 
@@ -195,19 +213,19 @@ final class GeneralTab {
 				'warn'    => __( 'This will expose your login URL to anyone who visits /wp-admin/ while logged out.', 'penalis-login' ),
 				'warning' => true,
 			],
-			'redirect_home' => [
+			'redirect_home'  => [
 				'label'   => __( 'Redirect to homepage', 'penalis-login' ),
 				'desc'    => __( 'Silently redirects visitors to the homepage. Does not reveal the login URL.', 'penalis-login' ),
 				'warn'    => null,
 				'warning' => false,
 			],
-			'404' => [
+			'404'            => [
 				'label'   => __( 'Show 404 Not Found', 'penalis-login' ),
 				'desc'    => __( 'Stealth mode. Makes /wp-admin/ completely invisible to bots and scanners.', 'penalis-login' ),
 				'warn'    => null,
 				'warning' => false,
 			],
-			'403' => [
+			'403'            => [
 				'label'   => __( 'Show 403 Forbidden', 'penalis-login' ),
 				'desc'    => __( 'Explicitly denies access. Signals that a protected area exists, but does not reveal the login URL.', 'penalis-login' ),
 				'warn'    => null,
@@ -249,7 +267,11 @@ final class GeneralTab {
 		<?php
 	}
 
-	/** @return void */
+	/**
+	 * Renders the delete-on-uninstall opt-in checkbox.
+	 *
+	 * @return void
+	 */
 	public function renderDeleteOnUninstallField(): void {
 		$checked = (bool) get_option( Helpers::DELETE_ON_UNINSTALL_KEY, false );
 		?>

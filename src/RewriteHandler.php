@@ -31,6 +31,8 @@ final class RewriteHandler {
 	public const QUERY_VAR = 'penalis_login';
 
 	/**
+	 * Constructor.
+	 *
 	 * @param Helpers $helpers Shared helper utilities.
 	 */
 	public function __construct( private readonly Helpers $helpers ) {}
@@ -133,6 +135,7 @@ final class RewriteHandler {
 		}
 
 		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Standard page-cache bypass constant.
 			define( 'DONOTCACHEPAGE', true );
 		}
 		nocache_headers();

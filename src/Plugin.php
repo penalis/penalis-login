@@ -30,14 +30,30 @@ final class Plugin {
 	// Singleton
 	// -------------------------------------------------------------------------
 
-	/** @var Plugin|null */
+	/**
+	 * Singleton plugin instance.
+	 *
+	 * @var Plugin|null
+	 */
 	private static ?Plugin $instance = null;
 
-	/** @var bool */
+	/**
+	 * Whether the plugin has already booted.
+	 *
+	 * @var bool
+	 */
 	private bool $booted = false;
 
+	/**
+	 * Private constructor to enforce singleton usage.
+	 */
 	private function __construct() {}
 
+	/**
+	 * Returns the singleton plugin instance.
+	 *
+	 * @return Plugin
+	 */
 	public static function getInstance(): Plugin {
 		if ( null === self::$instance ) {
 			self::$instance = new self();
@@ -50,20 +66,109 @@ final class Plugin {
 	// Services
 	// -------------------------------------------------------------------------
 
+	/**
+	 * Shared helper utilities.
+	 *
+	 * @var Helpers|null
+	 */
 	private ?Helpers $helpers = null;
+
+	/**
+	 * Login activity repository.
+	 *
+	 * @var ActivityRepository
+	 */
 	private ActivityRepository $activityRepo;
+
+	/**
+	 * IP rules repository.
+	 *
+	 * @var IpRulesRepository
+	 */
 	private IpRulesRepository $ipRepo;
+
+	/**
+	 * Client IP resolver.
+	 *
+	 * @var ClientIpResolver
+	 */
 	private ClientIpResolver $ipResolver;
+
+	/**
+	 * Scheduled activity log pruner.
+	 *
+	 * @var ActivityPruner
+	 */
 	private ActivityPruner $activityPruner;
+
+	/**
+	 * Custom login URL rewrite handler.
+	 *
+	 * @var RewriteHandler
+	 */
 	private RewriteHandler $rewriteHandler;
+
+	/**
+	 * WordPress login URL filter service.
+	 *
+	 * @var UrlFilter
+	 */
 	private UrlFilter $urlFilter;
+
+	/**
+	 * Login & wp-admin security guard.
+	 *
+	 * @var SecurityHandler
+	 */
 	private SecurityHandler $securityHandler;
+
+	/**
+	 * Custom login screen branding service.
+	 *
+	 * @var LoginBranding
+	 */
 	private LoginBranding $loginBranding;
+
+	/**
+	 * Login activity logger.
+	 *
+	 * @var ActivityLogger
+	 */
 	private ActivityLogger $activityLogger;
+
+	/**
+	 * Brute-force attempt limiter.
+	 *
+	 * @var LoginAttemptLimiter|null
+	 */
 	private ?LoginAttemptLimiter $attemptLimiter = null;
+
+	/**
+	 * Suspicious login email notifier.
+	 *
+	 * @var LoginNotifier|null
+	 */
 	private ?LoginNotifier $loginNotifier = null;
+
+	/**
+	 * IP allowlist/blocklist enforcer.
+	 *
+	 * @var IpAccessControl|null
+	 */
 	private ?IpAccessControl $ipAccessControl = null;
+
+	/**
+	 * Admin settings page controller.
+	 *
+	 * @var SettingsPage|null
+	 */
 	private ?SettingsPage $settingsPage = null;
+
+	/**
+	 * Nginx auth_request REST endpoint.
+	 *
+	 * @var LoginSlugEndpoint
+	 */
 	private LoginSlugEndpoint $loginSlugEndpoint;
 
 	// -------------------------------------------------------------------------
@@ -199,6 +304,8 @@ final class Plugin {
 	// -------------------------------------------------------------------------
 
 	/**
+	 * Returns the shared Helpers instance.
+	 *
 	 * @return Helpers
 	 * @throws \LogicException If called before boot().
 	 */

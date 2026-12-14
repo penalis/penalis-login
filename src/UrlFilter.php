@@ -32,6 +32,8 @@ namespace PenalisLogin;
 final class UrlFilter {
 
 	/**
+	 * Constructor.
+	 *
 	 * @param Helpers $helpers Shared helper utilities.
 	 */
 	public function __construct( private readonly Helpers $helpers ) {}
@@ -139,6 +141,7 @@ final class UrlFilter {
 		return $url;
 	}
 
+	// phpcs:disable Generic.CodeAnalysis.UnusedFunctionParameter -- WordPress filter callback signatures require all passed arguments.
 	/**
 	 * Replaces the registration URL with the custom slug URL.
 	 *
@@ -232,11 +235,12 @@ final class UrlFilter {
 
 		return $this->replaceWpLoginInUrl( $location );
 	}
+	// phpcs:enable Generic.CodeAnalysis.UnusedFunctionParameter
 
 	/**
 	 * Ensures auth_redirect() uses the custom login URL.
 	 *
-	 * auth_redirect() calls wp_login_url() internally, which goes through
+	 * WordPress `auth_redirect()` calls wp_login_url() internally, which goes through
 	 * our filterLoginUrl() filter. This filter is a no-op but ensures the
 	 * scheme is preserved.
 	 *

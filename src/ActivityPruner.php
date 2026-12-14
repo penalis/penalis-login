@@ -25,6 +25,8 @@ final class ActivityPruner {
 	public const CRON_HOOK = 'penalis_login_prune_activity_log';
 
 	/**
+	 * Constructor.
+	 *
 	 * @param Helpers            $helpers    Shared helper utilities.
 	 * @param ActivityRepository $repository Activity log repository.
 	 */

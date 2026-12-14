@@ -20,10 +20,18 @@ use PenalisLogin\Database\IpRulesRepository;
  */
 final class DashboardWidget {
 
-	/** @var ActivityRepository */
+	/**
+	 * Login activity repository.
+	 *
+	 * @var ActivityRepository
+	 */
 	private ActivityRepository $activityRepo;
 
-	/** @var IpRulesRepository */
+	/**
+	 * IP rules repository.
+	 *
+	 * @var IpRulesRepository
+	 */
 	private IpRulesRepository $ipRepo;
 
 	/**

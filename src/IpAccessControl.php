@@ -29,9 +29,12 @@ use PenalisLogin\Database\IpRulesRepository;
 final class IpAccessControl {
 
 	/**
-	 * @param Helpers             $helpers    Shared helper utilities.
-	 * @param IpRulesRepository   $repository IP rules repository.
-	 * @param ActivityLogger      $logger     Activity logger.
+	 * Constructor.
+	 *
+	 * @param Helpers           $helpers    Shared helper utilities.
+	 * @param IpRulesRepository $repository IP rules repository.
+	 * @param ActivityLogger    $logger     Activity logger.
+	 * @param ClientIpResolver  $ipResolver Client IP resolver.
 	 */
 	public function __construct(
 		private readonly Helpers $helpers,
@@ -171,5 +174,4 @@ final class IpAccessControl {
 			[ 'response' => 403 ]
 		);
 	}
-
 }

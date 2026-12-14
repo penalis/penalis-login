@@ -12,8 +12,17 @@ namespace PenalisLogin\Admin\Tabs;
 use PenalisLogin\Helpers;
 use PenalisLogin\Database\IpRulesRepository;
 
+/**
+ * Protection settings tab renderer.
+ */
 final class ProtectionTab {
 
+	/**
+	 * Constructor.
+	 *
+	 * @param Helpers           $helpers Plugin settings helper.
+	 * @param IpRulesRepository $ipRepo  IP rules repository.
+	 */
 	public function __construct(
 		private readonly Helpers $helpers,
 		private readonly IpRulesRepository $ipRepo
@@ -23,6 +32,11 @@ final class ProtectionTab {
 	// Main render — called inside the settings <form>
 	// -------------------------------------------------------------------------
 
+	/**
+	 * Renders the protection settings fields.
+	 *
+	 * @return void
+	 */
 	public function renderFields(): void {
 		?>
 		<h2><?php esc_html_e( 'Login Attempt Limiter', 'penalis-login' ); ?></h2>
@@ -158,6 +172,11 @@ final class ProtectionTab {
 	// Attempt Limiter fields
 	// -------------------------------------------------------------------------
 
+	/**
+	 * Renders the attempt limiter enabled checkbox.
+	 *
+	 * @return void
+	 */
 	private function renderAttemptLimiterEnabledField(): void {
 		$val = $this->getProtectionSetting( 'attempt_limiter_enabled' );
 		?>
@@ -170,6 +189,11 @@ final class ProtectionTab {
 		<?php
 	}
 
+	/**
+	 * Renders the max failed attempts field.
+	 *
+	 * @return void
+	 */
 	private function renderMaxAttemptsField(): void {
 		$val = (int) $this->getProtectionSetting( 'max_attempts' );
 		?>
@@ -180,6 +204,11 @@ final class ProtectionTab {
 		<?php
 	}
 
+	/**
+	 * Renders the observation window minutes field.
+	 *
+	 * @return void
+	 */
 	private function renderWindowMinutesField(): void {
 		$val = (int) $this->getProtectionSetting( 'window_minutes' );
 		?>
@@ -191,6 +220,11 @@ final class ProtectionTab {
 		<?php
 	}
 
+	/**
+	 * Renders the lockout duration minutes field.
+	 *
+	 * @return void
+	 */
 	private function renderLockoutMinutesField(): void {
 		$val = (int) $this->getProtectionSetting( 'lockout_minutes' );
 		?>
@@ -206,6 +240,11 @@ final class ProtectionTab {
 	// Notification fields
 	// -------------------------------------------------------------------------
 
+	/**
+	 * Renders the notification enabled checkbox.
+	 *
+	 * @return void
+	 */
 	private function renderNotifyEnabledField(): void {
 		$val = $this->getProtectionSetting( 'notify_enabled' );
 		?>
@@ -218,6 +257,11 @@ final class ProtectionTab {
 		<?php
 	}
 
+	/**
+	 * Renders the notification email input field.
+	 *
+	 * @return void
+	 */
 	private function renderNotifyEmailField(): void {
 		$val         = (string) $this->getProtectionSetting( 'notify_email' );
 		$admin_email = get_option( 'admin_email' );
@@ -227,14 +271,22 @@ final class ProtectionTab {
 			value="<?php echo esc_attr( $val ); ?>" class="regular-text"
 			placeholder="<?php echo esc_attr( $admin_email ); ?>" />
 		<p class="description">
-			<?php printf(
+			<?php
+			printf(
+				/* translators: %s: site administrator email address. */
 				esc_html__( 'Leave blank to use the site admin email (%s).', 'penalis-login' ),
 				'<code>' . esc_html( $admin_email ) . '</code>'
-			); ?>
+			);
+			?>
 		</p>
 		<?php
 	}
 
+	/**
+	 * Renders the notification threshold input field.
+	 *
+	 * @return void
+	 */
 	private function renderNotifyThresholdField(): void {
 		$val = (int) $this->getProtectionSetting( 'notify_threshold' );
 		?>
@@ -249,6 +301,11 @@ final class ProtectionTab {
 	// IP Access Control fields
 	// -------------------------------------------------------------------------
 
+	/**
+	 * Renders the IP access control enabled checkbox.
+	 *
+	 * @return void
+	 */
 	private function renderIpAccessEnabledField(): void {
 		$val = $this->getProtectionSetting( 'ip_access_enabled' );
 		?>
@@ -261,6 +318,11 @@ final class ProtectionTab {
 		<?php
 	}
 
+	/**
+	 * Renders the IP access control mode radio field.
+	 *
+	 * @return void
+	 */
 	private function renderIpModeField(): void {
 		$val = (string) $this->getProtectionSetting( 'ip_mode' );
 		?>
@@ -289,6 +351,11 @@ final class ProtectionTab {
 	// Trusted Proxies fields
 	// -------------------------------------------------------------------------
 
+	/**
+	 * Renders the trusted proxies enabled checkbox.
+	 *
+	 * @return void
+	 */
 	private function renderTrustedProxiesEnabledField(): void {
 		$val = $this->getProtectionSetting( 'trusted_proxies_enabled' );
 		?>
@@ -304,6 +371,11 @@ final class ProtectionTab {
 		<?php
 	}
 
+	/**
+	 * Renders the trusted proxies textarea field.
+	 *
+	 * @return void
+	 */
 	private function renderTrustedProxiesField(): void {
 		$val = (string) $this->getProtectionSetting( 'trusted_proxies' );
 		?>
@@ -325,6 +397,11 @@ final class ProtectionTab {
 	// Nginx auth_request fields
 	// -------------------------------------------------------------------------
 
+	/**
+	 * Renders the readonly Nginx auth_request token field.
+	 *
+	 * @return void
+	 */
 	private function renderNginxAuthTokenField(): void {
 		$token = $this->helpers->getNginxAuthToken();
 		?>
@@ -348,6 +425,12 @@ final class ProtectionTab {
 	// Helper
 	// -------------------------------------------------------------------------
 
+	/**
+	 * Returns a single protection setting value by key.
+	 *
+	 * @param  string $key Protection setting key.
+	 * @return mixed
+	 */
 	private function getProtectionSetting( string $key ): mixed {
 		return $this->helpers->getProtectionSettings()[ $key ] ?? null;
 	}
