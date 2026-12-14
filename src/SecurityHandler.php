@@ -10,15 +10,14 @@
  * ---------------
  * - Direct GET/POST requests to /wp-login.php
  * - Requests with ?action=... appended to wp-login.php
+ * - Disables XML-RPC and Application Passwords by default
  *
  * What we deliberately do NOT touch
  * ----------------------------------
  * - admin-ajax.php          (AJAX handlers)
  * - admin-post.php          (front-end form/action handlers)
  * - wp-cron.php             (scheduled tasks)
- * - xmlrpc.php              (XML-RPC API)
- * - wp-json/*               (REST API)
- * - Application passwords   (handled by REST API)
+ * - wp-json/*               (REST API cookie/nonce endpoints)
  * - WooCommerce auth flows  (use their own endpoints)
  *
  * Anti-lockout mechanism
@@ -67,6 +66,9 @@ final class SecurityHandler {
 		add_action( 'template_redirect', [ $this, 'blockCoreLoginShortcut' ], 0 );
 		add_filter( 'authenticate', [ $this, 'restrictWpAdminLogin' ], 99, 3 );
 		add_filter( 'login_redirect', [ $this, 'redirectUsersWithoutWpAdminAccess' ], 10, 3 );
+		add_filter( 'xmlrpc_enabled', '__return_false', 99 );
+		add_filter( 'xmlrpc_methods', static fn (): array => [], 99 );
+		add_filter( 'wp_is_application_passwords_available', '__return_false', 99 );
 	}
 
 	// -------------------------------------------------------------------------

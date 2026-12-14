@@ -13,7 +13,7 @@ This plugin was originally developed for internal use at [Penalis](https://penal
 - The WordPress login page and `/wp-admin/` require the `administrator`, `editor`, or `author` role. Signed-in users outside these roles are redirected to `/dashboard/`.
 - Filters all WordPress-generated login/logout/lost-password/register URLs
 - Anti-lockout: logged-in administrators can always access `/wp-login.php` and `/wp-admin/` directly
-- Compatible with WooCommerce, REST API, XML-RPC, admin-ajax, and application passwords
+- Hardens legacy auth surfaces by disabling XML-RPC (`xmlrpc_enabled`, `xmlrpc_methods`) and Application Passwords (`wp_is_application_passwords_available`) by default, while keeping WooCommerce, REST cookie/nonce API, and `admin-ajax.php` intact
 - Optional Nginx integration via a REST endpoint for automatic slug-aware rate limiting
 
 ### Protection (optional, disabled by default)

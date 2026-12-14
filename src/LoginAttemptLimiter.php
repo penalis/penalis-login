@@ -193,14 +193,19 @@ final class LoginAttemptLimiter {
 		$ip       = $this->ipResolver->resolveForSecurity();
 		$settings = $this->helpers->getProtectionSettings();
 		$max         = (int) $settings['max_attempts'];
-		$window      = (int) $settings['window_minutes'] * 60;
+		$window      = max( 1, (int) $settings['window_minutes'] * 60 );
 		$lockout_dur = (int) $settings['lockout_minutes'] * 60;
 
-		// Count failures in the window from the activity log.
-		$ip_failures   = $this->repository->countRecentFailures( $ip, $window );
-		$user_failures = '' !== $username
-			? $this->repository->countRecentFailuresByUsername( $username, $window )
-			: 0;
+		// Count failures in the window from both the activity log and an atomic
+		// fixed-window burst counter so concurrent requests cannot race past $max.
+		$ip_atomic   = $this->incrementFailureCounter( 'ip_' . md5( $ip ), $window );
+		$ip_failures = max( $this->repository->countRecentFailures( $ip, $window ), $ip_atomic );
+
+		$user_failures = 0;
+		if ( '' !== $username ) {
+			$user_atomic   = $this->incrementFailureCounter( 'user_' . md5( strtolower( $username ) ), $window );
+			$user_failures = max( $this->repository->countRecentFailuresByUsername( $username, $window ), $user_atomic );
+		}
 
 		// Set IP lockout if threshold reached.
 		if ( $ip_failures >= $max ) {
@@ -218,6 +223,65 @@ final class LoginAttemptLimiter {
 				time(),
 				$lockout_dur
 			);
+		}
+	}
+
+	/**
+	 * Atomically increment a fixed-window failure burst counter.
+	 *
+	 * @param  string $bucket_id Scoped bucket identifier.
+	 * @param  int    $window    Window duration in seconds.
+	 * @return int Current count in this window.
+	 */
+	private function incrementFailureCounter( string $bucket_id, int $window ): int {
+		$window = max( 1, $window );
+
+		if (
+			function_exists( 'wp_using_ext_object_cache' )
+			&& wp_using_ext_object_cache()
+			&& function_exists( 'wp_cache_add' )
+			&& function_exists( 'wp_cache_incr' )
+		) {
+			$cache_key = 'penalis_login_fail_' . $bucket_id . '_' . intdiv( time(), $window );
+			wp_cache_add( $cache_key, 0, 'penalis_login_rl', $window + 1 );
+
+			return (int) wp_cache_incr( $cache_key, 1, 'penalis_login_rl' );
+		}
+
+		global $wpdb;
+
+		$transient_key = 'penalis_login_fail_' . $bucket_id;
+		$can_lock      = is_object( $wpdb ) && method_exists( $wpdb, 'get_var' ) && method_exists( $wpdb, 'prepare' );
+		$lock_name     = substr( 'penalis_login_rl_' . $bucket_id, 0, 64 );
+		$acquired      = false;
+
+		if ( $can_lock ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$acquired = '1' === (string) $wpdb->get_var(
+				$wpdb->prepare( 'SELECT GET_LOCK( %s, %d )', $lock_name, 2 )
+			);
+		}
+
+		try {
+			$now = time();
+			$row = get_transient( $transient_key );
+
+			if ( ! is_array( $row ) || ! isset( $row['count'], $row['until'] ) || (int) $row['until'] <= $now ) {
+				$row = [
+					'count' => 0,
+					'until' => $now + $window,
+				];
+			}
+
+			$row['count'] = (int) $row['count'] + 1;
+			set_transient( $transient_key, $row, max( 1, (int) $row['until'] - $now ) );
+
+			return (int) $row['count'];
+		} finally {
+			if ( $acquired ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+				$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK( %s )', $lock_name ) );
+			}
 		}
 	}
 

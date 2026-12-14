@@ -116,14 +116,14 @@ final class LoginSlugEndpoint {
 		$expected_token = $this->helpers->getNginxAuthToken();
 
 		if ( '' === $provided_token || ! hash_equals( $expected_token, $provided_token ) ) {
-			return new WP_REST_Response( null, 403 );
+			return $this->noStoreResponse( 403 );
 		}
 
 		$original_uri = $request->get_header( 'x_original_uri' );
 
 		// If Nginx did not send the header, deny by default (safe fallback).
 		if ( empty( $original_uri ) ) {
-			return new WP_REST_Response( null, 403 );
+			return $this->noStoreResponse( 403 );
 		}
 
 		$path = $this->helpers->getPathRelativeToHome( (string) $original_uri );
@@ -134,17 +134,34 @@ final class LoginSlugEndpoint {
 		$first_seg = $segments[0] ?? '';
 
 		if ( '' === $first_seg ) {
-			return new WP_REST_Response( null, 403 );
+			return $this->noStoreResponse( 403 );
 		}
 
 		$slug = $this->helpers->getLoginSlug();
 
 		if ( $first_seg === $slug ) {
 			// Match.
-			return new WP_REST_Response( null, 200 );
+			return $this->noStoreResponse( 200 );
 		}
 
 		// No match.
-		return new WP_REST_Response( null, 403 );
+		return $this->noStoreResponse( 403 );
+	}
+
+	/**
+	 * Build an empty REST response marked uncacheable by proxies and page caches.
+	 *
+	 * @param  int $status HTTP status code.
+	 * @return WP_REST_Response
+	 */
+	private function noStoreResponse( int $status ): WP_REST_Response {
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true );
+		}
+
+		$response = new WP_REST_Response( null, $status );
+		$response->header( 'Cache-Control', 'no-store, private' );
+
+		return $response;
 	}
 }

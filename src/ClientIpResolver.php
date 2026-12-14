@@ -75,21 +75,19 @@ final class ClientIpResolver {
 		}
 
 		// REMOTE_ADDR is a trusted proxy — read the forwarded IP from headers.
-		return $this->readForwardedIp() ?: $remote_addr;
+		return $this->readForwardedIp( $trusted_proxies ) ?: $remote_addr;
 	}
 
 	/**
 	 * Resolves the client IP for logging purposes.
 	 *
-	 * Attempts to read proxy headers for informational value. The result
-	 * may be spoofed and MUST NOT be used for security enforcement.
+	 * Delegates to resolveForSecurity() so spoofed proxy headers from
+	 * untrusted peers cannot poison login activity logs.
 	 *
 	 * @return string
 	 */
 	public function resolveForLogging(): string {
-		// For logging, try proxy headers first for better visibility,
-		// then fall back to REMOTE_ADDR.
-		return $this->readForwardedIp() ?: $this->getRemoteAddr();
+		return $this->resolveForSecurity();
 	}
 
 	// -------------------------------------------------------------------------
@@ -111,30 +109,52 @@ final class ClientIpResolver {
 	/**
 	 * Reads the forwarded client IP from proxy headers.
 	 *
+	 * Only called after REMOTE_ADDR is verified as a trusted proxy.
 	 * Checks headers in order of specificity:
-	 *  1. CF-Connecting-IP  (Cloudflare — single IP, most reliable)
+	 *  1. CF-Connecting-IP  (Cloudflare — single IP)
 	 *  2. X-Real-IP         (Nginx — single IP)
-	 *  3. X-Forwarded-For   (Generic — comma-separated list, leftmost = client)
+	 *  3. X-Forwarded-For   (Walked right-to-left skipping trusted proxies)
 	 *
+	 * @param  string[] $trusted_proxies Configured trusted proxies/CIDRs.
 	 * @return string Valid IP address, or empty string if none found.
 	 */
-	private function readForwardedIp(): string {
+	private function readForwardedIp( array $trusted_proxies = [] ): string {
 		// phpcs:disable WordPress.Security.ValidatedSanitizedInput
-		$candidates = [
+		$single_headers = [
 			$_SERVER['HTTP_CF_CONNECTING_IP'] ?? '',
-			$_SERVER['HTTP_X_REAL_IP']         ?? '',
-			$_SERVER['HTTP_X_FORWARDED_FOR']   ?? '',
+			$_SERVER['HTTP_X_REAL_IP']        ?? '',
 		];
+		$xff = (string) ( $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '' );
 		// phpcs:enable
 
-		foreach ( $candidates as $candidate ) {
-			// X-Forwarded-For may be a comma-separated list; the leftmost
-			// entry is the original client IP (rightmost is the last proxy).
-			$ip = trim( explode( ',', (string) $candidate )[0] );
+		foreach ( $single_headers as $candidate ) {
+			$ip = trim( (string) $candidate );
 
-			if ( '' !== $ip && filter_var( $ip, FILTER_VALIDATE_IP ) ) {
+			if ( '' !== $ip && ! str_contains( $ip, ',' ) && filter_var( $ip, FILTER_VALIDATE_IP ) ) {
 				return $ip;
 			}
+		}
+
+		if ( '' === trim( $xff ) ) {
+			return '';
+		}
+
+		$parts = array_map( 'trim', explode( ',', $xff ) );
+
+		// Walk right-to-left: trusted proxies append hops on the right, so the
+		// rightmost non-trusted valid IP is the client address seen by our edge.
+		for ( $i = count( $parts ) - 1; $i >= 0; $i-- ) {
+			$ip = $parts[ $i ];
+
+			if ( '' === $ip || ! filter_var( $ip, FILTER_VALIDATE_IP ) ) {
+				return '';
+			}
+
+			if ( $this->isTrustedProxy( $ip, $trusted_proxies ) ) {
+				continue;
+			}
+
+			return $ip;
 		}
 
 		return '';

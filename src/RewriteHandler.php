@@ -132,6 +132,11 @@ final class RewriteHandler {
 			return;
 		}
 
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true );
+		}
+		nocache_headers();
+
 		// Send sessions without wp-admin access to the dashboard.
 		if ( is_user_logged_in() && ! Helpers::canAccessWpAdmin( wp_get_current_user() ) ) {
 			wp_safe_redirect( home_url( '/dashboard/' ) );
