@@ -4,7 +4,7 @@ Tags: login, security, custom login url, hide login, brute force
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 2.8.0
+Stable tag: 2.9.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -71,6 +71,11 @@ Not by default. The plugin only reads `REMOTE_ADDR` (which cannot be spoofed) un
 Yes. Two custom tables are created on activation: one for the login activity log and one for IP rules. They are removed when the plugin is deleted if the "Delete Plugin Data" setting is enabled.
 
 == Changelog ==
+
+= 2.9.0 =
+* Security: Harden proxy X-Forwarded-For IP resolution, burst lockout handling, cache headers, and disable XML-RPC and Application Passwords by default.
+* Improvement: Add filterable penalis_login_dashboard_url and penalis_login_wp_admin_roles integration contracts and clean up Turnstile login form styles.
+* Maintenance: Enforce PSR-4 and WordPress coding standards via Composer, add CI workflow, migrate production deployment to scripts/deploy-release.sh, and align documentation.
 
 = 2.8.0 =
 * Allow WordPress authors to sign in through the custom login page and use wp-admin alongside administrators and editors. Update the activity log wording for denied access.
